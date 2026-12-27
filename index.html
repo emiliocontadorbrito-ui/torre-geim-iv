@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14110f">
+<title>Torre Geim IV</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2314110f'/%3E%3Cpath d='M10 9h12M10 14h12M10 19h12M10 24h12' stroke='%23d8b678' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilo.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body data-vista="torre" class="cargando">
+
+<a class="salto" href="#ascensor">Ir a las plantas</a>
+
+<div id="escena" aria-hidden="true">
+  <div id="cielo"></div>
+  <div id="torre" class="capa visible">
+    <div class="deriva">
+      <div class="lienzo">
+        <div class="estados"></div>
+        <svg id="bandas" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+  </div>
+  <div id="balcon" class="capa">
+    <div class="deriva"><div class="lienzo"><div class="estados"></div></div></div>
+  </div>
+</div>
+<div id="sala" class="capa">
+  <canvas id="visor" tabindex="0" role="application"></canvas>
+  <canvas id="fundido" aria-hidden="true"></canvas>
+</div>
+<video id="vuelo" muted playsinline preload="auto" aria-hidden="true" tabindex="-1" disablepictureinpicture></video>
+<div id="velos" aria-hidden="true"><i class="v-arriba"></i><i class="v-lado"></i><i class="v-der"></i><i class="v-abajo"></i></div>
+<div id="etiqueta" aria-hidden="true"><p><b></b><span></span></p></div>
+
+<header>
+  <a class="marca" href="#" data-ir="torre"><span data-dato="marca">Torre Geim IV</span></a>
+  <button id="abre-menu" type="button" aria-expanded="false" aria-controls="menu"><i></i><i></i><span class="oculto">Menú</span></button>
+  <nav id="menu" aria-label="Principal">
+    <a href="#" data-ir="torre">La torre</a>
+    <button type="button" data-abre="viviendas">Viviendas</button>
+    <button type="button" data-abre="ubicacion">Ubicación</button>
+  </nav>
+  <button type="button" class="boton" data-abre="visita">Reservar visita</button>
+</header>
+
+<main>
+  <section id="portada" aria-label="Presentación">
+    <h1 data-dato="titular"></h1>
+    <p data-dato="entradilla"></p>
+    <dl id="cifras"></dl>
+  </section>
+
+  <nav id="ascensor" aria-label="Plantas de la torre" tabindex="-1"></nav>
+
+  <aside id="ficha" aria-labelledby="ficha-titulo" inert>
+    <div class="ficha-cabeza">
+      <h2 id="ficha-titulo" tabindex="-1"><small>Planta</small><span id="ficha-numero"></span></h2>
+      <div class="ficha-mandos">
+        <button type="button" id="ficha-cierra" aria-label="Cerrar la ficha"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+        <button type="button" id="ficha-sube" aria-label="Planta de arriba"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+        <button type="button" id="ficha-baja" aria-label="Planta de abajo"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+      </div>
+    </div>
+    <div class="ficha-cuerpo" id="ficha-cuerpo"></div>
+    <div class="ficha-pie" id="ficha-pie"></div>
+  </aside>
+
+  <section id="situacion" aria-label="Dónde estás" inert>
+    <p class="lugar"></p>
+    <h2 tabindex="-1"></h2>
+    <button type="button" class="enlace" id="volver"><svg viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>Volver a la torre</button>
+  </section>
+
+  <button type="button" id="entrar" class="boton lleno" inert></button>
+  <nav id="estancias" aria-label="Estancias" inert></nav>
+  <p id="pista" aria-hidden="true"><svg viewBox="0 0 48 24"><path d="M9 6l-6 6 6 6M39 6l6 6-6 6M3 12h13M32 12h13"/><circle cx="24" cy="12" r="3.2"/></svg><span>Arrastra para mirar</span></p>
+  <button type="button" id="saltar" class="enlace" inert>Saltar</button>
+
+  <div id="luz">
+    <div id="luz-mando" role="slider" tabindex="0" aria-label="Hora del día" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="Atardecer">
+      <span class="luz-via"></span><span class="luz-pomo"></span>
+    </div>
+    <div class="luz-rotulos" aria-hidden="true"><span data-luz="0">Día</span><span data-luz="1">Atardecer</span><span data-luz="2">Noche</span></div>
+  </div>
+</main>
+
+<footer>Maqueta de demostración no oficial. Imágenes simuladas, no contractuales</footer>
+<p id="voz" class="oculto" role="status" aria-live="polite"></p>
+
+<dialog id="aviso" aria-labelledby="aviso-titulo">
+  <h2 id="aviso-titulo"></h2>
+  <div id="aviso-texto"></div>
+  <button type="button" class="boton" data-cierra>Cerrar</button>
+</dialog>
+
+<div id="carga" aria-hidden="true"><span data-dato="marca">Torre Geim IV</span><i></i></div>
+<noscript><p class="sin-guion">Esta maqueta necesita JavaScript.</p></noscript>
+</body>
+</html>

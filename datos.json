@@ -1,0 +1,29 @@
+{
+  "marca": "Torre Geim IV",
+  "direccion": "C/ Matilde Tagle Ortiz 20",
+  "poblacion": "06006 Badajoz",
+  "titular": ["La ciudad,", "a tus pies"],
+  "entradilla": "Elige una planta y asómate.",
+  "precio": "A consultar",
+  "sin_viviendas": "Sin viviendas publicadas",
+  "luz_inicial": "atardecer",
+  "video_estado": "atardecer",
+  "interior": {
+    "planta": 8,
+    "nota": "Interior de la vivienda 8C, levantado de su plano. Muebles y acabados de ejemplo.",
+    "nota_otras": "El interior que se enseña es el de la vivienda 8C (planta 8), no el de esta planta. Muebles y acabados de ejemplo."
+  },
+  "nombres": { "salon": "Salón", "bano": "Baño", "bano2": "Baño 2", "balcon": "Balcón" },
+  "encuadre": { "torre_x": 0.66, "balcon_x": 0.5 },
+  "viviendas": [
+    { "id": "1C", "planta": 1, "dormitorios": 3, "banos": 2, "m2": 109.90 },
+    { "id": "7E", "planta": 7, "dormitorios": 1, "banos": 1, "m2": 45.30 },
+    { "id": "8A", "planta": 8, "dormitorios": 2, "banos": 1, "m2": 74.00 },
+    { "id": "8C", "planta": 8, "dormitorios": 2, "banos": 1, "m2": 67.30 },
+    { "id": "8D", "planta": 8, "dormitorios": 2, "banos": 1, "m2": 74.00 },
+    { "id": "9A", "planta": 9, "dormitorios": 2, "banos": 1, "m2": 74.00 },
+    { "id": "9B", "planta": 9, "dormitorios": 2, "banos": 1, "m2": 67.30 },
+    { "id": "9C", "planta": 9, "dormitorios": 2, "banos": 1, "m2": 67.30 },
+    { "id": "9D", "planta": 9, "dormitorios": 2, "banos": 1, "m2": 74.00 }
+  ]
+}

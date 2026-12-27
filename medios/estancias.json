@@ -1,0 +1,27 @@
+{
+ "estancias": [
+  {
+   "id": "salon",
+   "nombre": "Salón",
+   "rumbo": 0,
+   "entrada": -124
+  },
+  {
+   "id": "dormitorio",
+   "nombre": "Dormitorio",
+   "rumbo": 14,
+   "baja": 7
+  },
+  {
+   "id": "bano",
+   "nombre": "Baño",
+   "rumbo": 77,
+   "baja": 20
+  },
+  {
+   "id": "terraza",
+   "nombre": "Terraza",
+   "rumbo": 0
+  }
+ ]
+}
