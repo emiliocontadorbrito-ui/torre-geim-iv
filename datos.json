@@ -1,29 +1,203 @@
 {
-  "marca": "Torre Geim IV",
-  "direccion": "C/ Matilde Tagle Ortiz 20",
-  "poblacion": "06006 Badajoz",
-  "titular": ["La ciudad,", "a tus pies"],
-  "entradilla": "Elige una planta y asómate.",
-  "precio": "A consultar",
-  "sin_viviendas": "Sin viviendas publicadas",
-  "luz_inicial": "atardecer",
-  "video_estado": "atardecer",
-  "interior": {
-    "planta": 8,
-    "nota": "Interior de la vivienda 8C, levantado de su plano. Muebles y acabados de ejemplo.",
-    "nota_otras": "El interior que se enseña es el de la vivienda 8C (planta 8), no el de esta planta. Muebles y acabados de ejemplo."
+ "marca": "Torre Geim IV",
+ "direccion": "C/ Matilde Tagle Ortiz 20",
+ "poblacion": "06006 Badajoz",
+ "titular": [
+  "La ciudad,",
+  "a tus pies"
+ ],
+ "entradilla": "Gira la torre, elige una vivienda y asómate.",
+ "precio": "A consultar",
+ "sin_viviendas": "Sin viviendas publicadas",
+ "luz_inicial": "atardecer",
+ "video_estado": "atardecer",
+ "nombres": {
+  "salon": "Salón",
+  "bano": "Baño",
+  "bano2": "Baño 2",
+  "balcon": "Balcón",
+  "dormitorio2": "Dormitorio 2",
+  "dormitorio3": "Dormitorio 3",
+  "cocina": "Cocina",
+  "terraza": "Terraza",
+  "solarium": "Solárium",
+  "dormitorio": "Dormitorio"
+ },
+ "encuadre": {
+  "torre_x": 0.66,
+  "balcon_x": 0.5
+ },
+ "viviendas": [
+  {
+   "id": "1C",
+   "planta": 1,
+   "dormitorios": 3,
+   "banos": 2,
+   "m2": 109.9,
+   "util": 80.8,
+   "terraza": 114.1
   },
-  "nombres": { "salon": "Salón", "bano": "Baño", "bano2": "Baño 2", "balcon": "Balcón" },
-  "encuadre": { "torre_x": 0.66, "balcon_x": 0.5 },
-  "viviendas": [
-    { "id": "1C", "planta": 1, "dormitorios": 3, "banos": 2, "m2": 109.90 },
-    { "id": "7E", "planta": 7, "dormitorios": 1, "banos": 1, "m2": 45.30 },
-    { "id": "8A", "planta": 8, "dormitorios": 2, "banos": 1, "m2": 74.00 },
-    { "id": "8C", "planta": 8, "dormitorios": 2, "banos": 1, "m2": 67.30 },
-    { "id": "8D", "planta": 8, "dormitorios": 2, "banos": 1, "m2": 74.00 },
-    { "id": "9A", "planta": 9, "dormitorios": 2, "banos": 1, "m2": 74.00 },
-    { "id": "9B", "planta": 9, "dormitorios": 2, "banos": 1, "m2": 67.30 },
-    { "id": "9C", "planta": 9, "dormitorios": 2, "banos": 1, "m2": 67.30 },
-    { "id": "9D", "planta": 9, "dormitorios": 2, "banos": 1, "m2": 74.00 }
-  ]
+  {
+   "id": "2B",
+   "planta": 2,
+   "dormitorios": 1,
+   "banos": 1,
+   "m2": 47.9,
+   "util": 34.6,
+   "terraza": 3.5
+  },
+  {
+   "id": "5F",
+   "planta": 5,
+   "dormitorios": 2,
+   "banos": 2,
+   "m2": 96.9,
+   "util": 71.2,
+   "terraza": 6.1
+  },
+  {
+   "id": "6E",
+   "planta": 6,
+   "dormitorios": 1,
+   "banos": 1,
+   "m2": 47.9,
+   "util": 34.7,
+   "terraza": 3.5
+  },
+  {
+   "id": "7E",
+   "planta": 7,
+   "dormitorios": 1,
+   "banos": 1,
+   "m2": 47.9,
+   "util": 34.7,
+   "terraza": 3.5
+  },
+  {
+   "id": "8A",
+   "planta": 8,
+   "dormitorios": 2,
+   "banos": 1,
+   "m2": 74.0,
+   "util": 61.2,
+   "terraza": 36.0
+  },
+  {
+   "id": "8C",
+   "planta": 8,
+   "dormitorios": 2,
+   "banos": 1,
+   "m2": 67.3,
+   "util": 56.1,
+   "terraza": 36.0
+  },
+  {
+   "id": "8D",
+   "planta": 8,
+   "dormitorios": 2,
+   "banos": 1,
+   "m2": 74.0,
+   "util": 61.2,
+   "terraza": 36.0
+  },
+  {
+   "id": "9A",
+   "planta": 9,
+   "dormitorios": 2,
+   "banos": 1,
+   "m2": 74.0,
+   "util": 61.2,
+   "terraza": 12.3
+  },
+  {
+   "id": "9B",
+   "planta": 9,
+   "dormitorios": 2,
+   "banos": 1,
+   "m2": 67.3,
+   "util": 56.1,
+   "terraza": 12.3
+  },
+  {
+   "id": "9C",
+   "planta": 9,
+   "dormitorios": 2,
+   "banos": 1,
+   "m2": 67.3,
+   "util": 56.1,
+   "terraza": 12.3
+  },
+  {
+   "id": "9D",
+   "planta": 9,
+   "dormitorios": 2,
+   "banos": 1,
+   "m2": 74.0,
+   "util": 61.2,
+   "terraza": 12.3
+  }
+ ],
+ "tipos": {
+  "2-7": {
+   "A": {
+    "dormitorios": 2,
+    "banos": 2
+   },
+   "B": {
+    "dormitorios": 1,
+    "banos": 1
+   },
+   "C": {
+    "dormitorios": 2,
+    "banos": 2
+   },
+   "D": {
+    "dormitorios": 2,
+    "banos": 2
+   },
+   "E": {
+    "dormitorios": 1,
+    "banos": 1
+   },
+   "F": {
+    "dormitorios": 2,
+    "banos": 2
+   }
+  },
+  "8": {
+   "B": {
+    "dormitorios": 2,
+    "banos": 1
+   }
+  }
+ },
+ "muestra": {
+  "2-7": {
+   "A": "5F",
+   "B": [
+    "2B",
+    "7E"
+   ],
+   "E": "7E",
+   "F": "5F",
+   "C": [
+    "4C",
+    "4D"
+   ],
+   "D": [
+    "4D",
+    "4C"
+   ]
+  },
+  "8": {
+   "A": "8D",
+   "B": "8C",
+   "D": "8A"
+  },
+  "9": {
+   "A": "9D",
+   "B": "9C",
+   "D": "9A"
+  }
+ }
 }
