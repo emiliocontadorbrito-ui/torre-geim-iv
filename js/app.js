@@ -1,7 +1,7 @@
 // Recorrido de la maqueta: torre -> ficha -> balcon -> estancias, con una sola luz para todo.
-import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=2a99ec2b';
-import { Visor360 } from './visor360.js?v=2a99ec2b';
-import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=2a99ec2b';
+import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=3d905907';
+import { Visor360 } from './visor360.js?v=3d905907';
+import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=3d905907';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -160,13 +160,21 @@ class Grupo {
 
 /** La torre: el encuadre lo lleva el guion (no CSS), porque la grafica pinta con el. Encima del encuadre va la lente: cerca, lejos, arriba y abajo. */
 class Fachada extends Grupo {
-  encuadrar(o, ms = 0) {
-    this.o = o;
+  /** Donde queda la foto para ese encuadre. */
+  meta(o) {
     const W = innerWidth, H = innerHeight, r = this.razon || 16 / 9, { p, q, escala = 1, techo = 0, suelo = 0, sobra = 0 } = o;
     const w0 = Math.max(W, H * r), w = Math.max(W, (H - techo - suelo) * r) * escala, h = w / r;
     const m = { x: limita(q[0] * W - p[0] * w, W - w - sobra, 0), y: limita(q[1] * H - p[1] * h, H - suelo - h, techo), w, px: p[0], py: p[1] };
+    this.w0 = w0;
     Object.assign(this.lienzo.style, { width: `${w0}px`, height: `${w0 / r}px`, transition: 'none' }); Object.assign($('#bandas').style, { width: `${w0}px`, height: `${w0 / r}px` });
-    this.w0 = w0; this.hasta = performance.now() + ms;
+    return m;
+  }
+
+  encuadrar(o, ms = 0) {
+    if (this.viaje && !ms) { this.viaje.m = this.meta(this.viaje.o); return; }      // cambia el tamano de la pantalla a medio camino: se sigue, hacia el sitio nuevo
+    this.viaje?.fin(false); this.viaje = null;
+    this.o = o;
+    const m = this.meta(o); this.hasta = performance.now() + ms;
     cancelAnimationFrame(this.anima);
     const de = this.m;
     if (!ms || !de) { this.m = m; return this.colocar(); }
@@ -177,6 +185,34 @@ class Fachada extends Grupo {
       if (k < 1) this.anima = requestAnimationFrame(paso);
     };
     this.anima = requestAnimationFrame(paso);
+  }
+
+  /** De un encuadre a otro en un solo movimiento: encuadre, lente y giro con el mismo reloj. a: { i, k }, el paso y la altura a los que se va.
+   *  El reloj no corre mas de dos cuadros de golpe: si el aparato se atasca un momento, se retrasa, pero no salta. */
+  async viajar(o, ms, a = null) {
+    cancelAnimationFrame(this.anima); cancelAnimationFrame(lente.anima); this.viaje?.fin(false); giro?.parar();
+    let fin; const listo = new Promise((f) => { fin = f; }), v = this.viaje = { o, m: this.meta(o), fin }, de = { ...(this.m ?? v.m) }, z0 = lente.zoom, y0 = lente.y;
+    this.o = o; this.hasta = Infinity; lente.meta = [1, 0]; lente.avisa(); cuerpo.classList.add('viajando');
+    const g = v.giro = giro?.hay && a ? giro.camino(a.i, a.k) : null, dura = limita(ms + (g?.largo ?? 0) * 620, ms, 2900);
+    v.dura = dura;
+    if (g?.largo) await Promise.race([g.preparar(), espera(420)]);
+    if (this.viaje !== v) return false;
+    let t = 0, antes = performance.now();
+    const paso = (ahora) => {
+      if (this.viaje !== v) return;
+      t += limita(ahora - antes, 0, 34); antes = ahora;
+      const k = limita(t / dura, 0, 1), s = k * k * k * (k * (6 * k - 15) + 10);
+      this.m = Object.fromEntries(Object.keys(v.m).map((q) => [q, de[q] + (v.m[q] - de[q]) * s]));
+      lente.zoom = z0 + (1 - z0) * s; lente.y = y0 * (1 - s);
+      if (v.giro) v.giro.en(k);
+      this.colocar();
+      if (k < 1) { this.anima = requestAnimationFrame(paso); return; }
+      this.viaje = null; this.hasta = performance.now(); cuerpo.classList.remove('viajando');
+      if (v.giro) giro.descansa(); else if (giro?.hay) giro.afinar();
+      fin(true);
+    };
+    this.anima = requestAnimationFrame(paso);
+    return listo;
   }
 
   colocar() {
@@ -226,8 +262,11 @@ const centroTorre = () => {
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
 };
+let mirando = false;
+/** Lo que valga f mirando desde el paso i y la altura k, sin moverse de donde se esta. */
+const desde = (a, f) => { if (!a || !geo || !giro?.hay) return f(); const g = [geo.cam, geo.ejes]; geo.pon(a.i, a.k); mirando = !(a.i === 0 && a.k === giro.base); try { return f(); } finally { [geo.cam, geo.ejes] = g; mirando = false; } };
 const centroPlanta = (n) => {
-  const pol = poligonos.get(n);
+  const pol = mirando ? geo.planta(n) ?? portada.get(n) : portada.has(n) && giro?.inicio ? portada.get(n) : poligonos.get(n);
   if (pol) return [pol.reduce((s, p) => s + p[0], 0) / pol.length, pol.reduce((s, p) => s + p[1], 0) / pol.length];
   const c = centroTorre(), i = plantas.indexOf(n);
   return [c[0], .75 - .5 * (i + .5) / Math.max(1, plantas.length)];
@@ -253,6 +292,7 @@ const encuadres = {
 };
 
 function recolocar() {
+  giro?.mudar();
   cuerpo.classList.toggle('con-cielo', techo() > 0);
   if (S.vista === 'torre') torre.encuadrar(encuadres.torre());
   if (S.vista === 'ficha') torre.encuadrar(encuadres.ficha(S.planta));
@@ -346,7 +386,7 @@ function marcar(n, letra = null) {
   $$('#ascensor button').forEach((b) => b.classList.toggle('viva', +b.dataset.n === n));
   $('#torre').classList.toggle('sobre', n !== null);
   const et = $('#etiqueta'), pol = poligonos.get(n);
-  const mostrar = pol && S.vista === 'torre' && performance.now() >= (torre.hasta || 0) && matchMedia('(hover: hover)').matches;
+  const mostrar = pol && S.vista === 'torre' && performance.now() >= (torre.hasta || 0) && (marcar.dedo || matchMedia('(hover: hover)').matches);
   et.classList.toggle('viva', !!mostrar);
   if (!mostrar) return;
   const r = torre.lienzo.getBoundingClientRect();
@@ -355,7 +395,7 @@ function marcar(n, letra = null) {
   const y = lado.reduce((s, p) => s + p[1], 0) / lado.length;
   const v = letra && tipoDe(n, letra);
   $('b', et).textContent = letra ? n + letra : `Planta ${n}`;
-  $('span', et).textContent = v ? plural(v.dormitorios, 'dormitorio', 'dormitorios') : resumen(n);
+  $('span', et).textContent = v ? plural(v.dormitorios, 'dormitorio', 'dormitorios') : marcar.dedo ? 'Toca otra vez para verla' : resumen(n);
   et.style.transform = `translate(${Math.min(r.left + der[0] * r.width + 12, innerWidth - 210)}px, ${r.top + y * r.height}px) translateY(-50%)`;
 }
 
@@ -559,17 +599,18 @@ async function ir(d, { historial = true, directo = false } = {}) {
   if (d.vista !== 'sala') cerrarSala();
 
   if (d.vista === 'torre' || d.vista === 'ficha') {
-    if (dentro && antes.planta !== null) torre.encuadrar(encuadres.dentro(antes.planta, 3.2, antes.vivienda));   // se sale por donde se estaba
+    if (dentro && antes.planta !== null) { torre.viaje?.fin(false); torre.viaje = null; torre.encuadrar(encuadres.dentro(antes.planta, 3.2, antes.vivienda)); }   // se sale por donde se estaba
     S.planta = d.vista === 'ficha' ? d.planta : null; S.vivienda = d.vista === 'ficha' ? d.vivienda ?? null : null; S.estancia = null;
     if (d.vista === 'ficha') { llenarFicha(d.planta, S.vivienda); preparar(nombreVideo('vuelo', id)); }
     ver(balcon.capa, false); quitarVideo();
     poner(d.vista);
-    if (d.vista !== antes.vista || d.planta !== antes.planta) lente.ir(1, 0, directo ? 0 : 900);
-    torre.encuadrar(d.vista === 'torre' ? encuadres.torre() : encuadres.ficha(d.planta), directo || reducido() ? 0 : dentro ? 2100 : 1300);
-    if (S.vivienda && giro && !d.quieta) giro.ir(geo.mejor(d.planta, S.vivienda), directo || reducido() ? 0 : 1300, Math.min(giro.k, 2));      // la torre se vuelve hasta ensenar la vivienda
+    const ya = directo || reducido(), a = d.vista === 'ficha' && giro?.hay && !d.quieta ? { i: S.vivienda ? geo.mejor(d.planta, S.vivienda) : giro.i, k: Math.min(giro.k, 2) } : giro?.hay ? { i: giro.i, k: giro.k } : null;      // la torre se vuelve hasta ensenar la vivienda
+    const cuadro_ = desde(a, () => (d.vista === 'torre' ? encuadres.torre() : encuadres.ficha(d.planta)));
+    let viaje = null;
+    if (ya) { lente.ir(1, 0, 0); torre.encuadrar(cuadro_); if (a && giro) giro.ir(a.i, 0, a.k); } else viaje = torre.viajar(cuadro_, dentro ? 1900 : antes.vista === 'ficha' && d.vista === 'ficha' ? 850 : 1250, a);
     if (d.vista === 'ficha') { decir(id ? `Vivienda ${id}` : `Planta ${d.planta}. ${resumen(d.planta)}`); if (antes.vista !== 'ficha') enfocar($('#ficha-titulo')); }
     else { decir('Torre completa'); if (antes.planta !== null) enfocar($(`#ascensor [data-n="${antes.planta}"]`)); }
-    setTimeout(() => sigo() && marcar(marcada), torre.hasta - performance.now() + 40);   // la etiqueta espera a que la torre se pare
+    Promise.resolve(viaje).then(() => sigo() && marcar(marcada));   // la planta se enciende cuando la torre se para
     return;
   }
 
@@ -584,7 +625,7 @@ async function ir(d, { historial = true, directo = false } = {}) {
     if (!directo) await volar(d.planta, id, llega, sigo);
     if (!sigo()) return;
     if (await llega) { if (!sigo()) return; balcon.encuadrar(encuadres.balcon()); ver(balcon.capa, true, directo); }
-    else torre.encuadrar(encuadres.dentro(d.planta, 3), directo ? 0 : 1200);
+    else if (directo) torre.encuadrar(encuadres.dentro(d.planta, 3)); else await torre.viajar(encuadres.dentro(d.planta, 3), 1200);
   }
   if (d.vista === 'balcon') {
     S.estancia = null;
@@ -604,10 +645,7 @@ async function volar(n, id, llega, sigo) {
   const nombre = nombreVideo('vuelo', id);
   if (nombre && !reducido()) {
     preparar(nombre);
-    lente.ir(1, 0, 700);
-    if (giro && !giro.inicio) { await giro.ir(0, 900, giro.base); if (!sigo()) return; }      // el vuelo sale de la portada
-    torre.encuadrar(encuadres.completa(), 900);
-    await espera(820);
+    await torre.viajar(encuadres.completa(), 900, giro?.hay ? { i: 0, k: giro.base } : null);      // el vuelo sale de la portada
     if (!sigo()) return;
     if (await reproducir(nombre, encuadres.completa(), encuadres.balcon())) {
       if (!sigo()) return;
@@ -620,10 +658,10 @@ async function volar(n, id, llega, sigo) {
     if (!sigo()) return;
   }
   if (reducido()) return;
-  lente.ir(1, 0, 700);
-  if (giro && S.vivienda && !geo.vivienda(n, S.vivienda).length) { await giro.ir(geo.mejor(n, S.vivienda), 900); if (!sigo()) return; }
-  torre.encuadrar(encuadres.dentro(n), 2300, 'cubic-bezier(.6,.02,.5,1)');
-  const [ok] = await Promise.all([llega, espera(1250)]);
+  const a = giro?.hay ? { i: S.vivienda && !geo.vivienda(n, S.vivienda).length ? geo.mejor(n, S.vivienda) : giro.i, k: giro.k } : null;
+  const viaje = torre.viajar(desde(a, () => encuadres.dentro(n)), 2100, a);
+  const [ok] = await Promise.all([llega, espera(torre.viaje.dura * .62)]);
+  if (!ok) await viaje;
   if (!sigo() || !ok) return;
   balcon.encuadrar(encuadres.balcon(1.2));
   ver(balcon.capa, true);
@@ -754,13 +792,14 @@ function botonera() {
 
 function eventos() {
   const capa = $('#torre');
-  let tiro = null, trasGirar = 0, dedos = new Map(), pinza = null;
+  let tiro = null, trasGirar = 0, dedos = new Map(), pinza = null, dedo = false, paraba = false;
   const sirve = () => giro?.hay && (S.vista === 'torre' || S.vista === 'ficha');
   const porPixel = () => giro.n / (innerWidth < innerHeight ? innerWidth * 1.5 : Math.min(innerWidth, 1500) * .85), porAlto = () => 1 / (innerHeight * .17);
   const separa = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
   capa.addEventListener('pointerdown', (e) => {
     if (!sirve() || e.button) return;
-    dedos.set(e.pointerId, [e.clientX, e.clientY]); giro.usar();
+    dedos.set(e.pointerId, [e.clientX, e.clientY]); giro.usar(); dedo = e.pointerType === 'touch'; paraba = !!(giro.anima || giro.sola || torre.viaje);      // tocarla en marcha es pararla, no elegir
+    if (torre.viaje) return;
     if (dedos.size === 2) { tiro = null; giro.mano = true; pinza = { d: separa(), z: lente.zoom }; cuerpo.classList.add('ha-girado'); return; }
     giro.parar(); $('#sola').setAttribute('aria-pressed', 'false');
     tiro = { id: e.pointerId, x: e.clientX, y: e.clientY, paso: giro.paso, alto: giro.alto, pan: lente.y, mueve: false, ruta: [[performance.now(), e.clientX, 0]] };
@@ -771,25 +810,39 @@ function eventos() {
     if (tiro?.id === e.pointerId) {
       const dx = e.clientX - tiro.x, dy = e.clientY - tiro.y;
       if (!tiro.mueve && Math.hypot(dx, dy) > 7) {
-        Object.assign(tiro, { mueve: true, x: e.clientX, y: e.clientY, sube: Math.abs(dy) > Math.abs(dx) * .7 }); giro.mano = true;
+        Object.assign(tiro, { mueve: true, x: e.clientX, y: e.clientY, sube: Math.abs(dy) > Math.abs(dx), px: e.clientX, py: e.clientY, va: [giro.paso, giro.alto] }); giro.mano = true; seguir();
         try { capa.setPointerCapture(e.pointerId); } catch { /* ya suelto */ } cuerpo.classList.add('girando', 'ha-girado'); marcar(null); return;
       }
       if (tiro.mueve) {
-        if (!tiro.sube && Math.abs(dy) > 44) { tiro.sube = true; tiro.y = e.clientY; }      // de lado se gira; hay que querer para subir
+        // o se gira o se sube: el dedo manda en una cosa, y la otra se posa. Para cambiar hay que quererlo
+        tiro.gx = (tiro.gx ?? 0) * .9 + Math.abs(e.clientX - tiro.px); tiro.gy = (tiro.gy ?? 0) * .9 + Math.abs(e.clientY - tiro.py); tiro.px = e.clientX; tiro.py = e.clientY;
+        if (tiro.sube ? tiro.gx > 26 && tiro.gx > tiro.gy * 1.6 : tiro.gy > 26 && tiro.gy > tiro.gx * 1.6) Object.assign(tiro, { sube: !tiro.sube, x: e.clientX, y: e.clientY, paso: Math.round(giro.paso * (tiro.sube ? 1 : giro.sub)) / (tiro.sube ? 1 : giro.sub), alto: giro.k, pan: lente.y, gx: 0, gy: 0, ruta: [[performance.now(), e.clientX, 0]] });
         let k = 0;
-        if (tiro.sube) { const T = lente.tope(), y = tiro.pan + (e.clientY - tiro.y), v = limita(y, -T, T); k = (y - v) * porAlto(); if (T) lente.poner(lente.zoom, v); }
-        giro.poner(tiro.paso - dx * porPixel(), tiro.alto + k);
+        if (tiro.sube) { const T = lente.tope(), y = tiro.pan + (e.clientY - tiro.y), v = limita(y, -T, T); k = (y - v) * porAlto(); if (T) lente.poner(lente.zoom, v); tiro.va = [Math.round(tiro.paso), limita(tiro.alto + k, 0, geo.alturas - 1)]; }
+        else tiro.va = [tiro.paso - (e.clientX - tiro.x) * porPixel(), Math.round(tiro.alto)];
         tiro.ruta.push([performance.now(), e.clientX, k]); if (tiro.ruta.length > 6) tiro.ruta.shift(); return;
       }
     }
     if (e.pointerType !== 'touch' && !cuerpo.classList.contains('moviendo')) { const [n, l] = plantaEn(e.clientX, e.clientY); if (n !== marcada || l !== marcar.letra) marcar(n, l); }
   });
+  /** La torre va detras del dedo, con un pelo de inercia: asi no da tirones y al cambiar de girar a subir se posa sola. */
+  const seguir = () => {
+    let t = performance.now();
+    const f = (ahora) => {
+      if (!tiro?.mueve) return;
+      const k = 1 - Math.exp(-Math.max(0, ahora - t) / 45); t = ahora;
+      const [p, a] = tiro.va, dp = p - giro.paso, da = a - giro.alto;
+      if (Math.abs(dp) > .0005 || Math.abs(da) > .0005) giro.poner(Math.abs(dp) < .004 ? p : giro.paso + dp * k, Math.abs(da) < .003 ? a : giro.alto + da * k);
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  };
   const suelta = (e) => {
     dedos.delete(e.pointerId);
     if (pinza) { trasGirar = performance.now(); if (!dedos.size) { pinza = null; giro.mano = false; giro.descansa(); } return; }
     if (tiro?.id !== e.pointerId) return;
     giro.mano = false;
-    if (tiro.mueve) { const [a, b] = [tiro.ruta[0], tiro.ruta[tiro.ruta.length - 1]], dt = Math.max(16, performance.now() - a[0]) / 1000, q = performance.now() - b[0] > 90; trasGirar = performance.now(); giro.soltar(q ? 0 : -(b[1] - a[1]) * porPixel() / dt, q ? 0 : (b[2] - a[2]) / dt); }
+    if (tiro.mueve) { const [a, b] = [tiro.ruta[0], tiro.ruta[tiro.ruta.length - 1]], dt = Math.max(16, performance.now() - a[0]) / 1000, q = performance.now() - b[0] > 90; trasGirar = performance.now(); giro.soltar(q || tiro.sube ? 0 : -(b[1] - a[1]) * porPixel() / dt, q || !tiro.sube ? 0 : (b[2] - a[2]) / dt); }
     else if (giro.paso % 1 || giro.alto % 1) giro.soltar(0);
     tiro = null; cuerpo.classList.remove('girando');
   };
@@ -804,8 +857,9 @@ function eventos() {
   }, { passive: false });
   capa.addEventListener('pointerleave', () => marcar(null));
   capa.addEventListener('click', (e) => {
-    if ((S.vista !== 'torre' && S.vista !== 'ficha') || performance.now() - trasGirar < 80) return;
+    if ((S.vista !== 'torre' && S.vista !== 'ficha') || performance.now() - trasGirar < 350 || paraba || torre.viaje) return;
     const [n, l] = plantaEn(e.clientX, e.clientY);
+    if (dedo && S.vista === 'torre' && n !== null && marcada !== n) { cuerpo.classList.add('ha-girado'); marcar.dedo = true; marcar(n); marcar.dedo = false; return; }      // con el dedo, el primer toque dice que planta es; el segundo entra
     if (n !== null) { if (n !== S.planta || l !== S.vivienda) ir({ vista: 'ficha', planta: n, vivienda: l, quieta: true }); } else if (S.vista === 'ficha') ir({ vista: 'torre' });
   });
   const mando = (f) => () => { cuerpo.classList.add('ha-girado'); $('#sola').setAttribute('aria-pressed', 'false'); f(); };
@@ -837,7 +891,7 @@ function eventos() {
     else if (S.vista === 'ficha') ir({ vista: 'torre' });
   });
   addEventListener('popstate', () => ir(leerLugar(), { historial: false }));
-  addEventListener('resize', () => { recolocar(); lente.ir(lente.meta[0], undefined, 0); });
+  addEventListener('resize', () => { recolocar(); if (!torre.viaje) lente.ir(lente.meta[0], undefined, 0); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && giro?.sola) { giro.soltar(0); $('#sola').setAttribute('aria-pressed', 'false'); } });
 }
 
@@ -870,8 +924,7 @@ async function arrancar() {
   recolocar();
   poner('torre');
   if (giro) { alParar(); lente.avisa(); if (giro.hay && !navigator.connection?.saveData) setTimeout(() => giro.usar(), 900); }      // lo primero de la vuelta se trae solo cuando ya se ve la portada
-  const d = leerLugar();
-  if (d.vista !== 'torre') await Promise.race([ir(d, { historial: false, directo: true }), espera(4000)]);
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);      // al entrar, siempre el edificio, aunque la direccion guarde una planta de otra visita
   cuerpo.classList.remove('cargando');
   if (giro?.hay && !mq.matches && !navigator.connection?.saveData) setTimeout(() => {      // si nadie la toca, da una vuelta ella sola
     if (S.vista === 'torre' && !giro.anima && !giro.mano && !document.hidden && !document.querySelector('dialog[open]') && !cuerpo.classList.contains('ha-girado') && !cuerpo.classList.contains('con-menu')) giro.sola_(48, 1);
