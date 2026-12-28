@@ -3,7 +3,7 @@
 // mezcla dos panoramicas (los dos estados de luz vecinos), asi que la luz cambia sin
 // tocar la orientacion. Sin WebGL queda un modo plano en 2D con el mismo manejo.
 
-import { ESTADOS, bitmap } from './medios.js?v=29f28f25';
+import { ESTADOS, bitmap } from './medios.js?v=6027090d';
 
 const VERTICES = `
 attribute vec2 p; varying vec2 v;
@@ -108,7 +108,7 @@ export class Visor360 {
   }
 
   async traer(estancia, i) {
-    let b = await bitmap(`pano_${estancia}_${ESTADOS[i]}.jpg`);
+    let b = await bitmap(`pano_${estancia}_${ESTADOS[i]}.webp`);
     if (b && this.gl && b.width > this.maximo) {
       const chico = await createImageBitmap(b, { resizeWidth: this.maximo, resizeHeight: this.maximo / 2, resizeQuality: 'high' });
       b.close(); b = chico;

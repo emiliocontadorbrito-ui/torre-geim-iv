@@ -24,7 +24,7 @@ export function url(nombre) {
 }
 
 export const hay = (nombre) => url(nombre) !== null;
-export const hayAlguno = (prefijo) => ESTADOS.some((e) => hay(`${prefijo}_${e}.jpg`));
+export const hayAlguno = (prefijo) => ESTADOS.some((e) => hay(`${prefijo}_${e}.webp`));
 
 export async function leerMedioJSON(nombre) {
   const u = url(nombre);
@@ -55,27 +55,5 @@ export async function bitmap(nombre, opciones) {
   } catch { return null; }
 }
 
-/** Miniatura: el centro de la panoramica, que con este angulo casi no se deforma. */
-const miniaturas = new Map();
-let cola = Promise.resolve();
-export function miniatura(estancia, estado) {
-  const clave = `${estancia}_${estado}`;
-  if (!miniaturas.has(clave)) {
-    // de una en una: cada panoramica se descodifica entera y son grandes
-    const p = cola.then(async () => {
-      const b = await bitmap(`pano_${clave}.jpg`);
-      if (!b) return null;
-      const c = document.createElement('canvas');
-      c.width = 288; c.height = 192;
-      const w = b.width * 0.27, h = w * c.height / c.width;
-      const x = c.getContext('2d');
-      x.imageSmoothingQuality = 'high';
-      x.drawImage(b, (b.width - w) / 2, b.height * 0.52 - h / 2, w, h, 0, 0, c.width, c.height);
-      b.close();
-      return c.toDataURL('image/jpeg', 0.86);
-    });
-    cola = p.catch(() => null);
-    miniaturas.set(clave, p);
-  }
-  return miniaturas.get(clave);
-}
+/** Miniatura de una estancia: una imagen aparte de pocos KB, para no bajar la panoramica entera. */
+export const miniatura = (estancia, estado) => url(`mini_${estancia}_${estado}.webp`);

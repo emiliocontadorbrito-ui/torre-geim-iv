@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#14110f">
 <title>Torre Geim IV</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2314110f'/%3E%3Cpath d='M10 9h12M10 14h12M10 19h12M10 24h12' stroke='%23d8b678' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="estilo.css?v=29f28f25">
-<script type="module" src="js/app.js?v=29f28f25"></script>
+<link rel="stylesheet" href="estilo.css?v=6027090d">
+<script type="module" src="js/app.js?v=6027090d"></script>
 </head>
 <body data-vista="torre" class="cargando">
 
@@ -18,13 +18,9 @@
 <div id="escena" aria-hidden="true">
   <div id="cielo"></div>
   <div id="torre" class="capa visible">
-    <div class="deriva">
-      <div class="lienzo">
-        <div class="estados"></div>
-        <canvas id="giro"></canvas>
-        <svg id="bandas" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg>
-      </div>
-    </div>
+    <div class="lienzo"><div class="estados"></div></div>
+    <canvas id="giro"></canvas>
+    <svg id="bandas" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg>
   </div>
   <div id="balcon" class="capa">
     <div class="deriva"><div class="lienzo"><div class="estados"></div></div></div>
@@ -62,6 +58,16 @@
     <button type="button" data-gira="-1" aria-label="Girar hacia la izquierda"><svg viewBox="0 0 24 24"><path d="M20 9c0 3-3.6 5-8 5-3.300 0-6-1-7.300-2.600M8.500 8.200L4.300 11l3 4.200"/></svg></button>
     <p aria-live="polite"><b></b><span>Arrastra para girar</span></p>
     <button type="button" data-gira="1" aria-label="Girar hacia la derecha"><svg viewBox="0 0 24 24"><path d="M4 9c0 3 3.600 5 8 5 3.300 0 6-1 7.300-2.600M15.500 8.200l4.200 2.800-3 4.200"/></svg></button>
+  </div>
+
+  <div id="mandos" role="group" aria-label="Mover la vista">
+    <button type="button" id="sube" aria-label="Subir la vista"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    <button type="button" id="baja" aria-label="Bajar la vista"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+    <i></i>
+    <button type="button" id="acerca" aria-label="Acercar"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" id="aleja" aria-label="Alejar"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <i></i>
+    <button type="button" id="sola" aria-pressed="false" aria-label="Que gire sola"><svg viewBox="0 0 24 24"><path class="anda" d="M8 5.500v13l10.500-6.500z"/><path class="para" d="M8.500 6v12M15.500 6v12"/></svg></button>
   </div>
 
   <aside id="ficha" aria-labelledby="ficha-titulo" inert>
@@ -104,6 +110,12 @@
   <h2 id="aviso-titulo"></h2>
   <div id="aviso-texto"></div>
   <button type="button" class="boton" data-cierra>Cerrar</button>
+</dialog>
+
+<dialog id="lamina" aria-labelledby="lamina-titulo">
+  <button type="button" data-cierra aria-label="Cerrar el plano"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  <div class="lamina-dibujo"></div>
+  <div class="lamina-datos"><p>Vivienda</p><h2 id="lamina-titulo"></h2><table><tbody></tbody></table><p class="nota"></p></div>
 </dialog>
 
 <div id="carga" aria-hidden="true"><p class="firma"><svg class="v4" aria-hidden="true"><use href="#v4-sello"/></svg><span data-dato="marca">Torre Geim IV</span></p><i></i></div>
