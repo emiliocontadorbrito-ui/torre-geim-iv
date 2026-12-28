@@ -1,6 +1,6 @@
 // La torre desde cualquier sitio: pocas fotos y su profundidad. Entre foto y foto, la grafica recoloca cada punto donde
 // lo veria la camara, asi que se gira, se sube y se acerca sin saltos. Tambien, la geometria para saber que planta y que vivienda se ve.
-import { ESTADOS, url, imagen, bitmap } from './medios.js?v=87b975fa';
+import { ESTADOS, url, imagen, bitmap } from './medios.js?v=25aac6dc';
 
 export const limita = (x, a, b) => Math.min(b, Math.max(a, x));
 export const vuelta = (x, n) => ((x % n) + n) % n;

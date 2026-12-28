@@ -1,8 +1,8 @@
 // Recorrido de la maqueta: torre -> ficha -> balcon -> estancias, con una sola luz para todo.
-import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=87b975fa';
-import { Visor360 } from './visor360.js?v=87b975fa';
-import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=87b975fa';
-import { GiroMovil } from './movil.js?v=87b975fa';
+import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=25aac6dc';
+import { Visor360 } from './visor360.js?v=25aac6dc';
+import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=25aac6dc';
+import { GiroMovil } from './movil.js?v=25aac6dc';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -236,9 +236,11 @@ const lente = {
   /** Mientras se acerca no se pinta nada encima de la torre. */
   anda() { cuerpo.classList.add('acercando'); clearTimeout(this.quieta); this.quieta = setTimeout(() => cuerpo.classList.remove('acercando'), 220); },
   tope: (z = lente.meta[0]) => Math.max(0, z - 1) * (torre.m?.w ?? 0) / 16 * 9 * .34,
-  poner(z, y, x = limita(this.x, -this.lado(z), this.lado(z))) { this.anda(); this.zoom = z; this.y = y; this.x = x; this.meta = [z, y, x]; torre.colocar(); this.avisa(); },
+  /** De cerca, quieta: asi se ve la foto grande y no la de girar. */
+  para(z) { if (z > 1.05 && z > this.zoom && giro?.sola) { giro.soltar(0); $('#sola').setAttribute('aria-pressed', 'false'); cuerpo.classList.add('ha-girado'); } },
+  poner(z, y, x = limita(this.x, -this.lado(z), this.lado(z))) { this.para(z); this.anda(); this.zoom = z; this.y = y; this.x = x; this.meta = [z, y, x]; torre.colocar(); this.avisa(); },
   avisa() { cuerpo.classList.toggle('de-cerca', this.meta[0] > 1.25); $('#acerca').disabled = this.meta[0] >= this.max - .01; $('#aleja').disabled = this.meta[0] <= this.min() + .01; if (giro) rotularGiro(); },
-  ir(z, y, ms = 520, x) {
+  ir(z, y, ms = 520, x) { this.para(z);
     z = limita(z, this.min(), this.max); const T = this.tope(z); y = limita(y ?? this.meta[1] * (this.meta[0] > 1 ? Math.max(0, z - 1) / (this.meta[0] - 1) : 0), -T, T); const X = this.lado(z); x = limita(x ?? this.meta[2] * (this.meta[0] > 1 ? Math.max(0, z - 1) / (this.meta[0] - 1) : 0), -X, X);
     cancelAnimationFrame(this.anima); this.meta = [z, y, x]; this.avisa(); giro?.usar();
     const a = this.zoom, b = this.y, d = this.x, t0 = performance.now(), paso = (t) => {
