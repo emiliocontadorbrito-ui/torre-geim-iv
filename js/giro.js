@@ -1,11 +1,11 @@
 // La torre desde cualquier sitio: pocas fotos y su profundidad. Entre foto y foto, la grafica recoloca cada punto donde
 // lo veria la camara, asi que se gira, se sube y se acerca sin saltos. Tambien, la geometria para saber que planta y que vivienda se ve.
-import { ESTADOS, url, imagen, bitmap } from './medios.js?v=b2d2799e';
+import { ESTADOS, url, imagen, bitmap } from './medios.js?v=07c13b40';
 
-const limita = (x, a, b) => Math.min(b, Math.max(a, x));
-const vuelta = (x, n) => ((x % n) + n) % n;
+export const limita = (x, a, b) => Math.min(b, Math.max(a, x));
+export const vuelta = (x, n) => ((x % n) + n) % n;
 const mezcla = (a, b, k) => a + (b - a) * k;
-const rad = Math.PI / 180;
+export const rad = Math.PI / 180;
 
 /** Las camaras (montaje/orbital.py) y la proyeccion de plantas y viviendas. La imagen es `amplio` veces mas abierta que el encuadre de la web. */
 export class Geometria {
@@ -89,7 +89,7 @@ export class Geometria {
 
 const por = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** Hacia donde mira, su derecha y su arriba. */
-function ejes(c) {
+export function ejes(c) {
   const r = c.rumbo * rad, p = c.cab * rad, sr = Math.sin(r), cr = Math.cos(r), sp = Math.sin(p), cp = Math.cos(p);
   return [[sr * cp, cr * cp, sp], [cr, -sr, 0], [-sr * sp, -cr * sp, cp]];
 }

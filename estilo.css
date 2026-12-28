@@ -423,3 +423,16 @@ body:not(.cargando) #carga { opacity: 0; visibility: hidden; pointer-events: non
 .sitios b { font-weight: 400; opacity: .6; min-width: 1.2em; } .sitios span { flex: 1; } .sitios i { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 760px) { .barrio b { font-size: .68rem; } }
 #aviso, #lamina { scrollbar-color: #6b655a transparent; scrollbar-width: thin; }
+
+/* ------------------------------------------------ con el dedo: nada que obligue a recalcular la pantalla en cada cuadro */
+html, body { touch-action: pan-x pan-y; }
+@media (pointer: coarse), (max-width: 760px) {
+  .con-cielo #torre .lienzo { -webkit-mask-image: none; mask-image: none; }
+  #torre:has(#giro.puesto) .estados { display: none; }
+  #bandas .halo, #casa .halo { display: none; }
+  .acercando #bandas { display: none; }
+  #ascensor::before { filter: none; background: radial-gradient(closest-side, rgba(var(--tinta), .34), rgba(var(--tinta), 0)); inset: -30px -14px -30px -14px; }
+  dialog { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(var(--tinta), .96); }
+  header, #mandos, #gira { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+.lamina-dibujo.ampliada { touch-action: none; overflow: hidden; }

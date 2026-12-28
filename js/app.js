@@ -1,7 +1,8 @@
 // Recorrido de la maqueta: torre -> ficha -> balcon -> estancias, con una sola luz para todo.
-import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=b2d2799e';
-import { Visor360 } from './visor360.js?v=b2d2799e';
-import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=b2d2799e';
+import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=07c13b40';
+import { Visor360 } from './visor360.js?v=07c13b40';
+import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=07c13b40';
+import { GiroMovil } from './movil.js?v=07c13b40';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -191,8 +192,8 @@ class Fachada extends Grupo {
    *  El reloj no corre mas de dos cuadros de golpe: si el aparato se atasca un momento, se retrasa, pero no salta. */
   async viajar(o, ms, a = null) {
     cancelAnimationFrame(this.anima); cancelAnimationFrame(lente.anima); this.viaje?.fin(false); giro?.parar();
-    let fin; const listo = new Promise((f) => { fin = f; }), v = this.viaje = { o, m: this.meta(o), fin }, de = { ...(this.m ?? v.m) }, z0 = lente.zoom, y0 = lente.y;
-    this.o = o; this.hasta = Infinity; lente.meta = [1, 0]; lente.avisa(); cuerpo.classList.add('viajando');
+    let fin; const listo = new Promise((f) => { fin = f; }), v = this.viaje = { o, m: this.meta(o), fin }, de = { ...(this.m ?? v.m) }, z0 = lente.zoom, y0 = lente.y, x0 = lente.x;
+    this.o = o; this.hasta = Infinity; lente.meta = [1, 0, 0]; lente.avisa(); cuerpo.classList.add('viajando');
     const g = v.giro = giro?.hay && a ? giro.camino(a.i, a.k) : null, dura = limita(ms + (g?.largo ?? 0) * 620, ms, 2900);
     v.dura = dura;
     if (g?.largo) await Promise.race([g.preparar(), espera(420)]);
@@ -203,7 +204,7 @@ class Fachada extends Grupo {
       t += limita(ahora - antes, 0, 34); antes = ahora;
       const k = limita(t / dura, 0, 1), s = k * k * k * (k * (6 * k - 15) + 10);
       this.m = Object.fromEntries(Object.keys(v.m).map((q) => [q, de[q] + (v.m[q] - de[q]) * s]));
-      lente.zoom = z0 + (1 - z0) * s; lente.y = y0 * (1 - s);
+      lente.zoom = z0 + (1 - z0) * s; lente.y = y0 * (1 - s); lente.x = x0 * (1 - s);
       if (v.giro) v.giro.en(k);
       this.colocar();
       if (k < 1) { this.anima = requestAnimationFrame(paso); return; }
@@ -218,7 +219,7 @@ class Fachada extends Grupo {
   colocar() {
     if (!this.m) return;
     const W = innerWidth, H = innerHeight, r = this.razon || 16 / 9, { m } = this, z = lente.zoom, w = m.w * z, h = w / r;
-    let x = m.x + m.px * m.w * (1 - z), y = m.y + m.py * m.w / r * (1 - z) + lente.y;
+    let x = m.x + m.px * m.w * (1 - z) + lente.x, y = m.y + m.py * m.w / r * (1 - z) + lente.y;
     if (z < 1) { const g = (AMPLIO() - 1) / 2; x = limita(x, W - w * (1 + g), w * g); }      // de lejos, sin ensenar el borde de la foto
     const t = `translate(${x}px, ${y}px) scale(${w / this.w0})`;
     this.lienzo.style.transform = t; $('#bandas').style.transform = t;
@@ -229,16 +230,20 @@ const AMPLIO = () => geo?.amplio ?? 1;
 
 /** Cerca, lejos, arriba y abajo sobre la torre. */
 const lente = {
-  zoom: 1, y: 0, meta: [1, 0], anima: 0, min: () => (innerWidth < innerHeight ? .8 : .74), max: 2.8,
+  zoom: 1, y: 0, x: 0, meta: [1, 0, 0], anima: 0, min: () => (innerWidth < innerHeight ? .8 : .74), get max() { return innerWidth < innerHeight ? 2.4 : 2.8; },
+  /** Cuanto se puede ir de lado: hasta ver el canto de la torre, no mas. */
+  lado(z = lente.meta[0]) { if (!torre.m || z <= 1) return 0; const xs = [...portada.values()].flat().map((p) => p[0]), an = xs.length ? Math.max(...xs) - Math.min(...xs) : .3; return Math.max(0, an * torre.m.w * z / 2 - innerWidth / 2 + 36); },
+  /** Mientras se acerca no se pinta nada encima de la torre. */
+  anda() { cuerpo.classList.add('acercando'); clearTimeout(this.quieta); this.quieta = setTimeout(() => cuerpo.classList.remove('acercando'), 220); },
   tope: (z = lente.meta[0]) => Math.max(0, z - 1) * (torre.m?.w ?? 0) / 16 * 9 * .34,
-  poner(z, y) { this.zoom = z; this.y = y; this.meta = [z, y]; torre.colocar(); this.avisa(); },
+  poner(z, y, x = limita(this.x, -this.lado(z), this.lado(z))) { this.anda(); this.zoom = z; this.y = y; this.x = x; this.meta = [z, y, x]; torre.colocar(); this.avisa(); },
   avisa() { cuerpo.classList.toggle('de-cerca', this.meta[0] > 1.25); $('#acerca').disabled = this.meta[0] >= this.max - .01; $('#aleja').disabled = this.meta[0] <= this.min() + .01; if (giro) rotularGiro(); },
-  ir(z, y, ms = 520) {
-    z = limita(z, this.min(), this.max); const T = this.tope(z); y = limita(y ?? this.meta[1] * (this.meta[0] > 1 ? Math.max(0, z - 1) / (this.meta[0] - 1) : 0), -T, T);
-    cancelAnimationFrame(this.anima); this.meta = [z, y]; this.avisa(); giro?.usar();
-    const a = this.zoom, b = this.y, t0 = performance.now(), paso = (t) => {
+  ir(z, y, ms = 520, x) {
+    z = limita(z, this.min(), this.max); const T = this.tope(z); y = limita(y ?? this.meta[1] * (this.meta[0] > 1 ? Math.max(0, z - 1) / (this.meta[0] - 1) : 0), -T, T); const X = this.lado(z); x = limita(x ?? this.meta[2] * (this.meta[0] > 1 ? Math.max(0, z - 1) / (this.meta[0] - 1) : 0), -X, X);
+    cancelAnimationFrame(this.anima); this.meta = [z, y, x]; this.avisa(); giro?.usar();
+    const a = this.zoom, b = this.y, d = this.x, t0 = performance.now(), paso = (t) => {
       const k = ms ? limita((t - t0) / ms, 0, 1) : 1, s = 1 - (1 - k) ** 3;
-      this.zoom = a * (z / a) ** s; this.y = b + (y - b) * s; torre.colocar();
+      this.zoom = a * (z / a) ** s; this.y = b + (y - b) * s; this.x = d + (x - d) * s; this.anda(); torre.colocar();
       if (k < 1) this.anima = requestAnimationFrame(paso); else if (S.vista === 'torre') marcar(null);
     };
     this.anima = requestAnimationFrame(paso);
@@ -795,18 +800,38 @@ function eventos() {
   let tiro = null, trasGirar = 0, dedos = new Map(), pinza = null, dedo = false, paraba = false;
   const sirve = () => giro?.hay && (S.vista === 'torre' || S.vista === 'ficha');
   const porPixel = () => giro.n / (innerWidth < innerHeight ? innerWidth * 1.5 : Math.min(innerWidth, 1500) * .85), porAlto = () => 1 / (innerHeight * .17);
+  const medio = () => { const [a, b] = [...dedos.values()]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  /** Pellizco: lo que hay entre los dedos se queda entre los dedos. */
+  const pellizcar = () => {
+    let antes = performance.now();
+    const f = (ahora) => {
+      if (!pinza) return;
+      const k = 1 - Math.exp(-Math.max(1, ahora - antes) / 32), [z, y, x] = pinza.va; antes = ahora;
+      if (Math.abs(z - lente.zoom) > .0004 || Math.abs(y - lente.y) > .1 || Math.abs(x - lente.x) > .1) lente.poner(lente.zoom * (z / lente.zoom) ** k, lente.y + (y - lente.y) * k, lente.x + (x - lente.x) * k);
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  };
   const separa = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
   capa.addEventListener('pointerdown', (e) => {
     if (!sirve() || e.button) return;
     dedos.set(e.pointerId, [e.clientX, e.clientY]); giro.usar(); dedo = e.pointerType === 'touch'; paraba = !!(giro.anima || giro.sola || torre.viaje);      // tocarla en marcha es pararla, no elegir
     if (torre.viaje) return;
-    if (dedos.size === 2) { tiro = null; giro.mano = true; pinza = { d: separa(), z: lente.zoom }; cuerpo.classList.add('ha-girado'); return; }
+    if (dedos.size === 2) {
+      tiro = null; giro.mano = false; cuerpo.classList.remove('girando'); cuerpo.classList.add('ha-girado'); cancelAnimationFrame(lente.anima);
+      if (giro.paso % 1 || giro.alto % 1) giro.soltar(0);      // a medio girar, primero se posa: de cerca siempre se ve una foto entera
+      pinza = { d: Math.max(20, separa()), z: lente.zoom, y: lente.y, x: lente.x, c: medio(), va: [lente.zoom, lente.y, lente.x] }; pellizcar(); return;
+    }
+    if (dedos.size > 2) return;
     giro.parar(); $('#sola').setAttribute('aria-pressed', 'false');
     tiro = { id: e.pointerId, x: e.clientX, y: e.clientY, paso: giro.paso, alto: giro.alto, pan: lente.y, mueve: false, ruta: [[performance.now(), e.clientX, 0]] };
   });
   capa.addEventListener('pointermove', (e) => {
     if (dedos.has(e.pointerId)) dedos.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pinza && dedos.size === 2) { trasGirar = performance.now(); const z = limita(pinza.z * separa() / pinza.d, lente.min(), lente.max), T = lente.tope(z); lente.poner(z, limita(lente.y, -T, T)); return; }
+    if (pinza && dedos.size === 2) {
+      trasGirar = performance.now(); const { m } = torre, z = limita(pinza.z * separa() / pinza.d, lente.min(), lente.max), k = z / pinza.z, [cx, cy] = medio(), X0 = m.x + m.px * m.w, Y0 = m.y + m.py * m.w / 16 * 9, T = lente.tope(z), L = lente.lado(z);
+      pinza.va = [z, limita(cy - Y0 - (pinza.c[1] - Y0 - pinza.y) * k, -T, T), limita(cx - X0 - (pinza.c[0] - X0 - pinza.x) * k, -L, L)]; return;
+    }
     if (tiro?.id === e.pointerId) {
       const dx = e.clientX - tiro.x, dy = e.clientY - tiro.y;
       if (!tiro.mueve && Math.hypot(dx, dy) > 7) {
@@ -839,13 +864,15 @@ function eventos() {
   };
   const suelta = (e) => {
     dedos.delete(e.pointerId);
-    if (pinza) { trasGirar = performance.now(); if (!dedos.size) { pinza = null; giro.mano = false; giro.descansa(); } return; }
+    if (pinza) { trasGirar = performance.now(); if (!dedos.size) { const [z, y, x] = pinza.va; pinza = null; lente.ir(z, y, 160, x); if (!giro.anima) giro.descansa(); } return; }
     if (tiro?.id !== e.pointerId) return;
     giro.mano = false;
     if (tiro.mueve) { const [a, b] = [tiro.ruta[0], tiro.ruta[tiro.ruta.length - 1]], dt = Math.max(16, performance.now() - a[0]) / 1000, q = performance.now() - b[0] > 90; trasGirar = performance.now(); giro.soltar(q || tiro.sube ? 0 : -(b[1] - a[1]) * porPixel() / dt, q || !tiro.sube ? 0 : (b[2] - a[2]) / dt); }
     else if (giro.paso % 1 || giro.alto % 1) giro.soltar(0);
     tiro = null; cuerpo.classList.remove('girando');
   };
+  for (const e of ['gesturestart', 'gesturechange']) document.addEventListener(e, (x) => x.preventDefault(), { passive: false });      // en el iPhone, que el pellizco no agrande la pagina entera
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
   capa.addEventListener('dragstart', (e) => e.preventDefault());      // si no, el navegador se lleva la imagen y corta el giro
   capa.addEventListener('pointerup', suelta);
   capa.addEventListener('pointercancel', suelta);
@@ -878,7 +905,7 @@ function eventos() {
   $$('[data-abre]').forEach((b) => b.addEventListener('click', () => { cuerpo.classList.remove('con-menu'); avisar(b.dataset.abre); }));
   $('#abre-menu').addEventListener('click', (e) => e.currentTarget.setAttribute('aria-expanded', cuerpo.classList.toggle('con-menu')));
   const dlg = $('#aviso'), lamina = $('#lamina');
-  $('[data-cierra]', lamina).addEventListener('click', () => lamina.close());
+  $('[data-cierra]', lamina).addEventListener('click', () => lamina.close()); ampliar($('.lamina-dibujo', lamina), lamina);
   lamina.addEventListener('click', (e) => { if (e.target === lamina) lamina.close(); });
   $('[data-cierra]', dlg).addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) { const r = dlg.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close(); } });
@@ -905,7 +932,7 @@ async function arrancar() {
   planos = pn;
   for (const p of pl?.plantas ?? []) if (Number.isFinite(p.n) && p.poligono?.length > 2) poligonos.set(p.n, p.poligono);
   portada = new Map(poligonos);
-  if (gi) { geo = new Geometria(gi); giro = new Giro($('#giro'), geo, { alMover, alParar }); giro.alSola = (va) => $('#sola').setAttribute('aria-pressed', va); cuerpo.classList.toggle('con-giro', giro.hay); }
+  if (gi) { geo = new Geometria(gi); const movil = (matchMedia('(pointer: coarse)').matches || innerWidth <= 760) && GiroMovil.sirve() && !/medir=antes/.test(location.search); giro = new (movil ? GiroMovil : Giro)($('#giro'), geo, { alMover, alParar }); giro.alSola = (va) => $('#sola').setAttribute('aria-pressed', va); cuerpo.classList.toggle('con-giro', giro.hay); }
   plantas = [...new Set([...poligonos.keys(), ...conVivienda()])].sort((a, b) => a - b);
   if (!poligonos.size && plantas.length) plantas = Array.from({ length: Math.max(...plantas) }, (_, i) => i + 1);
   interiores = es?.viviendas ?? {};
@@ -929,7 +956,40 @@ async function arrancar() {
   if (giro?.hay && !mq.matches && !navigator.connection?.saveData) setTimeout(() => {      // si nadie la toca, da una vuelta ella sola
     if (S.vista === 'torre' && !giro.anima && !giro.mano && !document.hidden && !document.querySelector('dialog[open]') && !cuerpo.classList.contains('ha-girado') && !cuerpo.classList.contains('con-menu')) giro.sola_(48, 1);
   }, 3200);
+  if (/[?&]medir/.test(location.search)) medir();
   window.maqueta = { giro, lente, geo, torre, ir };      // para probar desde la consola
+}
+
+/** El plano se amplia con dos dedos (o con doble toque) y se arrastra; al cerrar vuelve a su sitio. */
+function ampliar(caja, dlg) {
+  const dedos = new Map(); let z = 1, x = 0, y = 0, a = null, toque = 0, mueve = 0, cual = null;
+  const pon = (suave) => { const d = caja.firstElementChild; if (!d) return; const w = d.offsetWidth * (z - 1) / 2, h = d.offsetHeight * (z - 1) / 2; x = limita(x, -w, w); y = limita(y, -h, h); d.style.transition = suave ? 'transform .25s ease' : 'none'; d.style.transform = z > 1.001 ? `translate(${x}px, ${y}px) scale(${z})` : ''; caja.classList.toggle('ampliada', z > 1.001); };
+  const mide = () => { const P = [...dedos.values()], c = caja.getBoundingClientRect(), [p, q = p] = P; return { d: Math.hypot(p[0] - q[0], p[1] - q[1]), x: (p[0] + q[0]) / 2 - c.left - c.width / 2, y: (p[1] + q[1]) / 2 - c.top - c.height / 2, n: P.length }; };
+  const empieza = () => { a = dedos.size ? { ...mide(), z, x0: x, y0: y } : null; };
+  caja.addEventListener('pointerdown', (e) => { dedos.set(e.pointerId, [e.clientX, e.clientY]); mueve = 0; if (dedos.size < 3) empieza(); if (z > 1.001 || dedos.size === 2) try { caja.setPointerCapture(e.pointerId); } catch {} });
+  caja.addEventListener('pointermove', (e) => {
+    if (!dedos.has(e.pointerId) || !a) return; const v = dedos.get(e.pointerId); mueve += Math.hypot(e.clientX - v[0], e.clientY - v[1]); dedos.set(e.pointerId, [e.clientX, e.clientY]); if (z <= 1.001 && a.n < 2) return;
+    const m = mide(), k = a.n > 1 ? limita(a.z * m.d / Math.max(20, a.d), 1, 4) / a.z : 1; z = a.z * k; x = m.x - (a.x - a.x0) * k; y = m.y - (a.y - a.y0) * k; pon();
+  });
+  const fin = (e) => {
+    if (!dedos.delete(e.pointerId)) return; empieza();
+    if (e.type === 'pointerup' && !dedos.size && mueve < 10) { const t = performance.now(); if (t - toque < 320) { const c = caja.getBoundingClientRect(), k = z > 1.001 ? 0 : 2.4; if (k) { x = -(e.clientX - c.left - c.width / 2) * (k - 1); y = -(e.clientY - c.top - c.height / 2) * (k - 1); z = k; } else z = 1; pon(true); toque = 0; } else toque = t; }
+  };
+  for (const e of ['pointerup', 'pointercancel']) caja.addEventListener(e, fin);
+  const cero = () => { z = 1; x = y = 0; dedos.clear(); a = null; pon(); };
+  dlg.addEventListener('close', cero); new MutationObserver(() => { if (caja.firstElementChild !== cual) { cual = caja.firstElementChild; cero(); } }).observe(caja, { childList: true });      // otro plano: desde el principio
+}
+
+/** Con ?medir en la direccion: cuadros por segundo y lo que cuesta cada cosa en este aparato. Solo se ve; no manda nada a ningun sitio. */
+function medir() {
+  const c = crea('pre', { style: 'position:fixed;left:8px;top:80px;z-index:99;margin:0;padding:6px 8px;font:11px/1.45 ui-monospace,monospace;background:#000b;color:#7f7;pointer-events:none;white-space:pre' }); document.body.append(c);
+  let a = performance.now(), L = [], peor = [], v = 0;
+  const f = (t) => {
+    const d = t - a; a = t; if (giro?.anima || giro?.mano || lente.anima && cuerpo.classList.contains('acercando') || torre.viaje) { L.push(d); if (L.length > 90) L.shift(); if (d > 40) peor.push(Math.round(d)); if (peor.length > 6) peor.shift(); }
+    if (++v % 12 === 0) { const m = L.reduce((s, x) => s + x, 0) / Math.max(1, L.length), q = giro?.dato ?? {}; c.textContent = `${Math.round(1000 / (m || 16.7))} cuadros/s   parones ${peor.join(' ') || 'no'}\npinta ${(q.pinta ?? 0).toFixed(1)}  sube ${(q.sube ?? 0).toFixed(1)}  foto ${(q.ms ?? 0).toFixed(0)} ms\nfotos ${giro?.V?.size ?? '-'}  puntos x${(giro?.fluido ?? 0).toFixed(2)} de ${devicePixelRatio}\nperdidas ${q.perdidas ?? '-'}  ${innerWidth}x${innerHeight}  ${giro?.constructor.name}`; }
+    requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
 }
 
 arrancar().catch((e) => { console.error(e); cuerpo.classList.remove('cargando'); });
