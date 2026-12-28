@@ -1,7 +1,7 @@
 // La vuelta en el telefono: lo mismo que giro.js, gastando lo minimo. Las fotos llegan descodificadas de un obrero y suben a la grafica a trozos;
 // se pinta con las dos mas cercanas (dos pasadas, sin sumas con decimales) y, parada o acercandose, con una sola foto plana.
-import { ESTADOS, url } from './medios.js?v=25aac6dc';
-import { Giro, ejes, vuelta, limita, rad } from './giro.js?v=25aac6dc';
+import { ESTADOS, url } from './medios.js?v=8306de3b';
+import { Giro, ejes, vuelta, limita, rad } from './giro.js?v=8306de3b';
 
 const VERT = `#version 300 es
 precision highp float;
@@ -45,11 +45,11 @@ in vec2 a; out vec2 t; void main() { t = a; gl_Position = vec4(a * 2. - 1., 0., 
 const PLANO_F = `#version 300 es
 precision highp float;
 in vec2 t; out vec4 o;
-uniform sampler2D fa, fb; uniform vec4 rec, sitio; uniform float luz, alfa;
+uniform sampler2D fa, fb; uniform vec4 rec, sitio; uniform float luz, alfa, pluma;
 void main() {
   vec2 p = (t - sitio.xy) / sitio.zw; p.y = 1. - p.y; vec2 q = (p - rec.xy) / rec.zw;
   vec3 c = texture(fa, q).rgb; if (luz > 0.) c = mix(c, texture(fb, q).rgb, luz);
-  o = vec4(c, 1.) * alfa * step(0., p.y) * step(p.y, 1.);
+  o = vec4(c, 1.) * alfa * (pluma > 0. ? smoothstep(0., pluma, p.y) * smoothstep(1., 1. - pluma * .3, p.y) : step(0., p.y) * step(p.y, 1.));
 }`;
 
 class Pintor {
@@ -130,13 +130,14 @@ class Pintor {
   }
 }
 
-const MB = 1048576, NIVEL = [2, 1.66, 1.33];                      // puntos de lienzo por punto de pantalla al moverse; parada, siempre todos
+const MB = 1048576;                      // puntos de lienzo por punto de pantalla al moverse; parada, siempre todos
 export class GiroMovil extends Giro {
+  get NIVEL() { return this.NIVEL_ ?? [2, 1.66, 1.33]; }
   static sirve() { return typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof DecompressionStream !== 'undefined' && typeof createImageBitmap !== 'undefined'; }
 
   empezar() {
     this.pintor = new Pintor(this.lienzo, this.geo.amplio); this.pintor.teje(...this.malla());
-    Object.assign(this, { V: new Map(), subidas: [], finas: [], cola: [], vuelo: new Set(), esperan: new Map(), fluido: NIVEL[this.nivel ??= 0], dato: this.dato ?? { ms: 0, n: 0, perdidas: -1, sube: 0 } }); this.dato.perdidas++;
+    Object.assign(this, { V: new Map(), subidas: [], finas: [], cola: [], vuelo: new Set(), esperan: new Map(), fluido: this.NIVEL[this.nivel ??= 0], dato: this.dato ?? { ms: 0, n: 0, perdidas: -1, sube: 0 } }); this.dato.perdidas++;
     if (this.dato.perdidas) this.tope_ = Math.max(12, Math.round(this.tope * .6));      // si la grafica se quedo sin sitio, con menos fotos
     if (!this.obreros) {
       const u = new URL('./obrero.js' + new URL(import.meta.url).search, import.meta.url); this.pedidos = new Map(); this.vale = 0;
@@ -240,9 +241,9 @@ export class GiroMovil extends Giro {
       this.late = requestAnimationFrame(f); const d = t - a; a = t; if (d > 250 || document.hidden) { L = []; return; }
       L.push(d); if (L.length < 45) return; const m = [...L].sort((x, y) => x - y)[22]; L = []; this.ritmo = m;
       if (this.prueba) { const { de, era } = this.prueba; this.prueba = null; if (m > era * .85) { this.nivel = de; this.fijo = true; } }      // bajar no ha servido (ahorro de bateria, por ejemplo): se deja como estaba
-      else if (!this.fijo && m > 23 && this.nivel < NIVEL.length - 1) { this.prueba = { de: this.nivel, era: m }; this.nivel++; this.bien = 0; this.bajas = (this.bajas ?? 0) + 1; }
+      else if (!this.fijo && m > 23 && this.nivel < this.NIVEL.length - 1) { this.prueba = { de: this.nivel, era: m }; this.nivel++; this.bien = 0; this.bajas = (this.bajas ?? 0) + 1; }
       else if (m < 18.5 && this.nivel && this.bajas < 3 && (this.bien = (this.bien ?? 0) + 1) >= 4) { this.nivel--; this.bien = 0; }
-      this.fluido = NIVEL[this.nivel];
+      this.fluido = this.NIVEL[this.nivel];
     };
     this.late = requestAnimationFrame(f);
   }

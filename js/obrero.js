@@ -2,7 +2,19 @@
 const lienzos = new Map();
 const lee = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return r; };
 
-async function foto(u) {
+/** Numeros en bruto, comprimidos. `tira`: vienen por columnas y se entregan como los quiere la grafica (xyz_uv y xyz_, enteros de 16; rgb, de 8). */
+async function datos(u, tira) {
+  const b = await new Response((await lee(u)).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); if (!tira) return b;
+  const s = tira === 'rgb' ? new Uint8Array(b) : new Int16Array(b), c = tira === 'xyz_uv' ? 5 : 3, p = tira === 'xyz_uv' ? 6 : 4, n = s.length / c, o = new s.constructor(n * p);
+  for (let k = 0; k < c; k++) for (let i = 0, a = k * n, d = k > 2 ? k + 1 : k; i < n; i++, d += p) o[d] = s[a + i];
+  return o.buffer;
+}
+
+async function foto(u, alfa) {
+  if (alfa) {      // con transparencia: cada color ya multiplicado por lo que tapa, que es como se promedia bien
+    const b = await createImageBitmap(await (await lee(u)).blob()), { width: w, height: h } = b, c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); b.close();
+    const d = x.getImageData(0, 0, w, h).data; c.width = c.height = 1; for (let i = 0; i < d.length; i += 4) { const k = d[i + 3] / 255; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; } return { w, h, datos: d.buffer };
+  }
   const b = await createImageBitmap(await (await lee(u)).blob()), { width: w, height: h } = b, n = `${w}x${h}`;
   if (!lienzos.has(n)) lienzos.set(n, new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true, alpha: false }));
   const x = lienzos.get(n); x.drawImage(b, 0, 0); b.close();
@@ -27,9 +39,10 @@ async function fondo(u, w, cerca) {
 }
 
 self.onmessage = async ({ data: q }) => {
+  if (q.limpia) { for (const x of lienzos.values()) x.canvas.width = x.canvas.height = 1; lienzos.clear(); return; }
   const t = performance.now();
   try {
-    const [f, z] = await Promise.all([q.foto ? foto(q.foto) : null, q.fondo ? fondo(q.fondo, q.ancho, q.cerca) : null]);
-    self.postMessage({ id: q.id, foto: f, fondo: z, ms: performance.now() - t }, [f?.datos, z?.datos].filter(Boolean));
+    const [f, z, d] = await Promise.all([q.foto ? foto(q.foto, q.alfa) : null, q.fondo ? fondo(q.fondo, q.ancho, q.cerca) : null, q.datos ? datos(q.datos, q.tira) : null]);
+    self.postMessage({ id: q.id, foto: f, fondo: z, datos: d, ms: performance.now() - t }, [f?.datos, z?.datos, d].filter(Boolean));
   } catch (e) { self.postMessage({ id: q.id, falla: String(e) }); }
 };
