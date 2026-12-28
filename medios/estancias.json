@@ -24,6 +24,202 @@
     "nombre": "Terraza",
     "rumbo": 0
    }
+  ],
+  "7E": [
+   {
+    "id": "salon",
+    "nombre": "Salón",
+    "rumbo": 0,
+    "baja": 6
+   },
+   {
+    "id": "dormitorio",
+    "nombre": "Dormitorio",
+    "rumbo": 0,
+    "baja": 8
+   },
+   {
+    "id": "bano",
+    "nombre": "Baño",
+    "rumbo": 12,
+    "baja": 14
+   },
+   {
+    "id": "terraza",
+    "nombre": "Terraza",
+    "rumbo": 0,
+    "baja": 8
+   }
+  ],
+  "5F": [
+   {
+    "id": "salon",
+    "nombre": "Salón",
+    "rumbo": 0,
+    "baja": 6
+   },
+   {
+    "id": "terraza",
+    "nombre": "Terraza",
+    "rumbo": 0,
+    "baja": 6
+   },
+   {
+    "id": "dormitorio",
+    "nombre": "Dormitorio 1",
+    "rumbo": 0,
+    "baja": 8
+   },
+   {
+    "id": "bano",
+    "nombre": "Baño 1",
+    "rumbo": 15,
+    "baja": 14
+   },
+   {
+    "id": "dormitorio2",
+    "nombre": "Dormitorio 2",
+    "rumbo": 0,
+    "baja": 10
+   },
+   {
+    "id": "bano2",
+    "nombre": "Baño 2",
+    "rumbo": -3,
+    "baja": 14
+   },
+   {
+    "id": "vestibulo",
+    "nombre": "Vestíbulo",
+    "rumbo": -14,
+    "baja": 5
+   }
+  ],
+  "9D": [
+   {
+    "id": "salon",
+    "nombre": "Salón, comedor y cocina",
+    "rumbo": 0,
+    "baja": 6
+   },
+   {
+    "id": "terraza",
+    "nombre": "Terraza",
+    "rumbo": -50,
+    "baja": 5
+   },
+   {
+    "id": "dormitorio",
+    "nombre": "Dormitorio 1",
+    "rumbo": 0,
+    "baja": 10
+   },
+   {
+    "id": "dormitorio2",
+    "nombre": "Dormitorio 2",
+    "rumbo": 0,
+    "baja": 12
+   },
+   {
+    "id": "bano",
+    "nombre": "Baño",
+    "rumbo": -7,
+    "baja": 14
+   }
+  ],
+  "8D": [
+   {
+    "id": "salon",
+    "nombre": "Salón, comedor y cocina",
+    "rumbo": 0,
+    "baja": 6
+   },
+   {
+    "id": "terraza",
+    "nombre": "Terraza",
+    "rumbo": -8,
+    "baja": 6
+   },
+   {
+    "id": "solarium",
+    "nombre": "Solárium",
+    "rumbo": -35,
+    "baja": 6
+   },
+   {
+    "id": "dormitorio",
+    "nombre": "Dormitorio 1",
+    "rumbo": 0,
+    "baja": 10
+   },
+   {
+    "id": "dormitorio2",
+    "nombre": "Dormitorio 2",
+    "rumbo": 0,
+    "baja": 12
+   },
+   {
+    "id": "bano",
+    "nombre": "Baño",
+    "rumbo": 0,
+    "baja": 14
+   }
+  ],
+  "1C": [
+   {
+    "id": "salon",
+    "nombre": "Salón comedor",
+    "rumbo": 0,
+    "baja": 6
+   },
+   {
+    "id": "cocina",
+    "nombre": "Cocina",
+    "rumbo": 0,
+    "baja": 8
+   },
+   {
+    "id": "terraza",
+    "nombre": "Terraza cubierta",
+    "rumbo": -28,
+    "baja": 6
+   },
+   {
+    "id": "jardin",
+    "nombre": "Terraza y jardín",
+    "rumbo": -8,
+    "baja": 5
+   },
+   {
+    "id": "dormitorio",
+    "nombre": "Dormitorio 1",
+    "rumbo": 0,
+    "baja": 10
+   },
+   {
+    "id": "dormitorio2",
+    "nombre": "Dormitorio 2 (infantil)",
+    "rumbo": 0,
+    "baja": 12
+   },
+   {
+    "id": "dormitorio3",
+    "nombre": "Dormitorio 3",
+    "rumbo": 0,
+    "baja": 12
+   },
+   {
+    "id": "bano",
+    "nombre": "Baño 1",
+    "rumbo": 9,
+    "baja": 14
+   },
+   {
+    "id": "bano2",
+    "nombre": "Baño 2",
+    "rumbo": 8,
+    "baja": 14
+   }
   ]
  }
 }

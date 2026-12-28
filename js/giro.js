@@ -1,6 +1,6 @@
 // La torre desde cualquier sitio: pocas fotos y su profundidad. Entre foto y foto, la grafica recoloca cada punto donde
 // lo veria la camara, asi que se gira, se sube y se acerca sin saltos. Tambien, la geometria para saber que planta y que vivienda se ve.
-import { ESTADOS, url, imagen, bitmap } from './medios.js?v=6027090d';
+import { ESTADOS, url, imagen, bitmap } from './medios.js?v=2a99ec2b';
 
 const limita = (x, a, b) => Math.min(b, Math.max(a, x));
 const vuelta = (x, n) => ((x % n) + n) % n;
@@ -113,6 +113,7 @@ uniform vec3 POS, F, D, U;                  // la que mira ahora
 uniform vec4 LENTE;                         // k, dx, dy, distancia al centro
 uniform vec4 marco;                         // la foto en la pantalla: x, y, ancho y alto, de -1 a 1
 out vec2 t, atras; out float corte, lejos;
+invariant gl_Position;                       // las dos pasadas, clavadas: sin esto, en el iPhone la torre salia a trocitos
 ivec2 tam;
 float mide(ivec2 p) { vec4 c = texelFetch(fondo, clamp(p, ivec2(0), tam - 1), 0); return (c.r * 255. * 256. + c.g * 255.) / 65280. / cerca; }
 void main() {
@@ -132,7 +133,7 @@ void main() {
   float w = max(dot(q, F), .02);
   vec2 s = vec2(.5 + LENTE.x * dot(q, D) / w - LENTE.y, .5 - (LENTE.x * dot(q, U) / w - LENTE.z) * 1.7777778);
   t = vec2(e.x, a.y); lejos = inv / w * LENTE.w;
-  gl_Position = vec4((marco.xy + s * marco.zw) * w, (1. - 2. * clamp(inv / w * cerca * .5, 0., 1.)) * w, w);
+  gl_Position = vec4((marco.xy + s * marco.zw) * w, (.98 - 1.96 * clamp(inv / w * cerca * .5, 0., 1.)) * w, w);        // el cielo, sin tocar el limite
 }`;
 const FRAG = `#version 300 es
 precision highp float;
@@ -187,7 +188,7 @@ class Pintor {
     this.vb = g.createVertexArray(); g.bindVertexArray(this.vb); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
     g.useProgram(this.uno.p); g.uniform1i(this.uno.l.fondo, 0); g.uniform1i(this.uno.l.fa, 1); g.uniform1i(this.uno.l.fb, 2); g.uniform2i(this.uno.l.malla, X, Y);
     g.useProgram(this.dos.p); g.uniform1i(this.dos.l.suma, 0); g.uniform1i(this.dos.l.fina, 1);
-    g.depthFunc(g.LEQUAL); g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+    g.depthFunc(g.LEQUAL); g.polygonOffset(1.5, 480); g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
     this.fb = g.createFramebuffer(); this.tx = g.createTexture(); this.rb = g.createRenderbuffer();
   }
 
@@ -233,7 +234,7 @@ class Pintor {
       g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, v.a);
       g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, v.b ?? v.a);
       g.uniform1f(l.luz, v.b ? v.luz : 0); g.uniform1f(l.peso, v.peso);
-      g.colorMask(false, false, false, false); g.clear(g.DEPTH_BUFFER_BIT); g.drawElements(g.TRIANGLES, this.cuantos, g.UNSIGNED_INT, 0);      // primero, que se ve de cada foto
+      g.colorMask(false, false, false, false); g.clear(g.DEPTH_BUFFER_BIT); g.enable(g.POLYGON_OFFSET_FILL); g.drawElements(g.TRIANGLES, this.cuantos, g.UNSIGNED_INT, 0); g.disable(g.POLYGON_OFFSET_FILL);      // primero, que se ve de cada foto; medido un pelo mas atras, para que el redondeo de cada grafica no decida
       g.colorMask(true, true, true, true); g.drawElements(g.TRIANGLES, this.cuantos, g.UNSIGNED_INT, 0);
     }
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, w, h); g.disable(g.DEPTH_TEST); g.disable(g.BLEND); g.clear(g.COLOR_BUFFER_BIT);
