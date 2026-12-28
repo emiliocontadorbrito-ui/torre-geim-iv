@@ -1,8 +1,8 @@
 // La torre y el barrio en 3D de verdad, ligeros: la luz va ya pintada encima (montaje en movil3d/) y se cargan una sola vez.
 // Al moverse no se trae ni se descodifica nada: solo se dibuja. Parada, la foto grande entra fundiendo encima.
-import { ESTADOS, url } from './medios.js?v=956fba6b';
-import { ejes, limita, vuelta } from './giro.js?v=956fba6b';
-import { GiroMovil } from './movil.js?v=956fba6b';
+import { ESTADOS, url } from './medios.js?v=6b8b9bf4';
+import { ejes, limita, vuelta } from './giro.js?v=6b8b9bf4';
+import { GiroMovil } from './movil.js?v=6b8b9bf4';
 
 const MB = 1048576, R = 1.7777778, CAB = '#version 300 es\nprecision highp float;\n';
 const AIRE = { dia: [.72, .80, .90, 1 / 24000], atardecer: [.93, .72, .56, 1 / 9500], noche: [.10, .11, .15, 1 / 14000] };      // color del aire y cuanto tapa por metro
@@ -146,7 +146,7 @@ class Motor {
     const una = async (n, lado, partes) => {
       if (!url(`m3_${partes[0][0]}_${e}.webp`)) return; T[n] ??= this.crea(lado, lado, { niveles: 2 });
       for (const [f, x, y] of partes) { const d = await this.trae({ foto: `m3_${f}_${e}.webp` }); if (!vale()) return; await this.rellena(T[n], d.foto, x, y); if (!vale()) return; }
-      await this.niveles(T[n]); if (vale()) { this.k[n] = .001; this.nace = performance.now(); }
+      await this.niveles(T[n]); if (vale()) { this.k[n] = .001; this.avisa?.(); }
     };
     await una('torre', 4096, [['torre0', 0, 0], ['torre1', 2048, 0], ['torre2', 0, 2048], ['torre3', 2048, 2048]]); await una('edif', 2048, [['edif', 0, 0]]); await una('ciudad', 1024, [['ciudad', 0, 0]]);
   }
@@ -284,6 +284,7 @@ export class Giro3D extends GiroMovil {
     if (aqui) { const a = busca(e0), b = f > .001 ? busca(e0 + 1) : null, q = f > .5 ? b ?? a : a ?? b; if (q && (f > .001 || e0 === Math.round(this.t))) { if (this.fp !== q && !(this.fa > 0 && this.fp && f > .001)) { if (this.fp && this.fa > 0) m.alfa = m.alfa; this.fp = q; this.fa = f > .001 ? this.fa : Math.min(this.fa, 0); } this.f2 = a && b && a !== b ? { a, b, f } : null; this.fa = Math.min(1, this.fa + dt / 280); viva = this.fa < 1; } else if (this.fa > 0) { this.fa = Math.max(0, this.fa - dt / 140); viva = true; } }
     else { this.fa = Math.max(0, Math.min(this.fa - dt / 130, 1 - Math.max(pq, aq) * 5)); this.f2 = null; if (!this.fa) this.fp = null; viva = this.fa > 0; }
     const tapa = this.fa >= 1 && this.fp && this.marco.y <= 0 && this.marco.y + this.marco.h >= this.H;
+    if (tapa) for (const n in m.k) { if (m.k[n] > 0) m.k[n] = 1; }      // lo que llega mientras la foto tapa, ya entero para cuando se mueva
     if (!tapa) {
       const v3 = [this.paso, this.alto, this.marco.x, this.marco.y, this.marco.w, this.H].join();
       if (v3 !== this.v3) { this.v3 = v3; this.entera = false; clearTimeout(this.reposo); if (this.fluido < this.nitido - .01) this.reposo = setTimeout(() => { if (!(this.fp && this.fa > 0) && this.en3D) { this.entera = true; this.pedir(); } }, 220); }

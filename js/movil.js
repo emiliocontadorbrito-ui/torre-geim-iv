@@ -1,7 +1,7 @@
 // La vuelta en el telefono: lo mismo que giro.js, gastando lo minimo. Las fotos llegan descodificadas de un obrero y suben a la grafica a trozos;
 // se pinta con las dos mas cercanas (dos pasadas, sin sumas con decimales) y, parada o acercandose, con una sola foto plana.
-import { ESTADOS, url } from './medios.js?v=956fba6b';
-import { Giro, ejes, vuelta, limita, rad } from './giro.js?v=956fba6b';
+import { ESTADOS, url } from './medios.js?v=6b8b9bf4';
+import { Giro, ejes, vuelta, limita, rad } from './giro.js?v=6b8b9bf4';
 
 const VERT = `#version 300 es
 precision highp float;
