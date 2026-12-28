@@ -48,10 +48,39 @@ async function relieve(u, w) {
   return o.buffer;
 }
 
+/** La geometria de un piso: puntos (en metros) y triangulos, tal como los quiere la grafica. */
+async function malla(u) {
+  const b = await new Response((await lee(u)).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(), [n, m] = new Uint32Array(b, 0, 2), C = new Float32Array(b, 8, 4), s = new Uint8Array(b, 24), p = new Float32Array(n * 3), t = new Uint32Array(m * 3); let o = 0;
+  for (let k = 0; k < 3; k++, o += n * 3) for (let i = 0, a = 0; i < n; i++) { const e = s[o + i] | s[o + n + i] << 8 | s[o + 2 * n + i] << 16; a += e & 1 ? -(e + 1 >> 1) : e >> 1; p[i * 3 + k] = a * C[3] + C[k]; }
+  for (let i = 0, q = 0, l = m * 3; i < l; i++) { const v = q - (s[o + i] | s[o + l + i] << 8 | s[o + 2 * l + i] << 16); t[i] = v; if (v === q) q++; }
+  const G = 1024 * 3, c = new Float32Array(Math.ceil(t.length / G) * 4);      // en trozos vecinos, con la bola que encierra a cada uno: asi solo se pinta lo que entra en la vista
+  for (let g = 0; g * G < t.length; g++) {
+    const a = g * G, b = Math.min(t.length, a + G), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = a; i < b; i++) for (let k = 0, q = t[i] * 3; k < 3; k++) { const x = p[q + k]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
+    let r = 0; const x = (lo[0] + hi[0]) / 2, y = (lo[1] + hi[1]) / 2, z = (lo[2] + hi[2]) / 2; for (let i = a; i < b; i++) { const q = t[i] * 3; r = Math.max(r, (p[q] - x) ** 2 + (p[q + 1] - y) ** 2 + (p[q + 2] - z) ** 2); } c.set([x, y, z, Math.sqrt(r)], g * 4);
+  }
+  const L = []; for (let i = 0; i < t.length; i += 3) {      // lo mas fino (cables, varillas, hojas de canto) se repasa con lineas al calcular que tapa a que, para que nunca se pierda
+    const [a, b, d] = [t[i] * 3, t[i + 1] * 3, t[i + 2] * 3], q = [[a, b], [b, d], [d, a]], l = q.map(([x, y]) => (p[x] - p[y]) ** 2 + (p[x + 1] - p[y + 1]) ** 2 + (p[x + 2] - p[y + 2]) ** 2), k = l[0] > l[1] ? (l[0] > l[2] ? 0 : 2) : l[1] > l[2] ? 1 : 2; if (l[k] < 1e-4) continue;
+    const u = [0, 1, 2].map((n) => p[b + n] - p[a + n]), v = [0, 1, 2].map((n) => p[d + n] - p[a + n]), ar = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); if (ar / Math.sqrt(l[k]) < .008) L.push(q[k][0] / 3, q[k][1] / 3);
+  }
+  return { p: p.buffer, t: t.buffer, c: c.buffer, l: new Uint32Array(L).buffer };
+}
+/** El color medio de cada punto de la malla con una luz. */
+async function tinte(u) {
+  const s = new Uint8Array(await new Response((await lee(u)).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = s.length / 3, o = new Uint8Array(n * 4);
+  for (let k = 0; k < 3; k++) for (let i = 0, a = 0; i < n; i++) o[i * 4 + k] = a = a + s[k * n + i] & 255; return o.buffer;
+}
+
+/** Las curvas de revelado de las fotos de un piso: dos filas de 32 por foto, al revelado comun y de vuelta. */
+async function tono(u) {
+  const s = new Uint8Array(await new Response((await lee(u)).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = s.length / 3, o = new Uint8Array(n * 4); if (n % 64) throw new Error('tono roto');
+  for (let i = 0, k = 0; i < n * 4; i += 4) { o[i] = s[k++]; o[i + 1] = s[k++]; o[i + 2] = s[k++]; o[i + 3] = 255; } return { w: 32, h: n / 32, datos: o.buffer };
+}
+
 self.onmessage = async ({ data: q }) => {
   if (q.limpia) { for (const x of lienzos.values()) x.canvas.width = x.canvas.height = 1; lienzos.clear(); return; }
   const t = performance.now();
   try {
+    if (q.malla) { const r = await malla(q.malla); self.postMessage({ id: q.id, ...r }, [r.p, r.t, r.c, r.l]); return; } if (q.tono) { const r = await tono(q.tono); self.postMessage({ id: q.id, foto: r }, [r.datos]); return; } if (q.tinte) { const r = await tinte(q.tinte); self.postMessage({ id: q.id, datos: r }, [r]); return; }
     const [f, z, d] = await Promise.all([q.foto ? foto(q.foto, q.alfa) : null, q.fondo ? fondo(q.fondo, q.ancho, q.cerca) : null, q.datos ? datos(q.datos, q.tira) : q.relieve ? relieve(q.relieve, q.ancho) : null]);
     self.postMessage({ id: q.id, foto: f, fondo: z, datos: d, ms: performance.now() - t }, [f?.datos, z?.datos, d].filter(Boolean));
   } catch (e) { self.postMessage({ id: q.id, falla: String(e) }); }

@@ -3,7 +3,7 @@
 // mezcla dos panoramicas (los dos estados de luz vecinos), asi que la luz cambia sin
 // tocar la orientacion. Sin WebGL queda un modo plano en 2D con el mismo manejo.
 
-import { ESTADOS, bitmap, url } from './medios.js?v=156d2332';
+import { ESTADOS, bitmap, url } from './medios.js?v=84d26035';
 
 const VERTICES = `
 attribute vec2 p; varying vec2 v;
@@ -142,6 +142,7 @@ export class Visor360 {
   }
   /** La luz a la que se va: si no esta, se trae; cuando ya se ve entera, las demas se sueltan. */
   vela() {
+    if (this.abriendo) return;      // se esta abriendo otra estancia: la luz nueva se trae ya para ella
     const i = Math.round(this.destino ?? this.luz), x = this.tex[i];
     if (x) { if (x.p >= 1 && Math.abs(this.luz - i) < .01) this.tex.forEach((y, j) => { if (y && j !== i) { this.borra(y); this.tex[j] = null; } }); return; }
     const l = this.estancia && this.paseo?.presta(i); if (l) { if (this.trayendo) this.turno++; this.trayendo = false; this.tex[i] = { t: l, p: 0, lig: true }; this.sucio = true; return; }      // andando: primero la ligera, que ya esta aqui
@@ -167,9 +168,10 @@ export class Visor360 {
    * cargando. Devuelve false si no hay ninguna. `antes` se llama justo antes de
    * cambiar la imagen, para fundir desde lo que se estaba viendo.
    */
-  async abrir(estancia, { antes = () => {}, zoom = .9, mira = 0, baja = 0 } = {}) {
+  async abrir(estancia, o) { const n = this.abriendo = (this.abre_ = (this.abre_ ?? 0) + 1); try { return await this.abre(estancia, o); } finally { if (this.abriendo === n) this.abriendo = 0; } }      // mientras se abre una, andando no se pasa a otra
+  async abre(estancia, { antes = () => {}, zoom = .9, mira = 0, baja = 0 } = {}) {
     const turno = ++this.turno;
-    const orden = [0, 1, 2].sort((x, y) => Math.abs(x - this.luz) - Math.abs(y - this.luz) || x - y);
+    const va = Math.round(this.destino ?? this.luz), orden = [0, 1, 2].sort((x, y) => Math.abs(x - va) - Math.abs(y - va) || x - y);
     if (this.justo) {
       let t = null, i; this.trayendo = false; this.falta = new Set();
       for (i of [Math.round(this.destino ?? this.luz), ...orden]) { if (!this.falta.has(i) && (t = await this.poco(estancia, i, turno))) break; if (turno !== this.turno) return null; this.falta.add(i); if (!this.justo) return this.abrir(estancia, { antes, zoom, mira, baja }); }
@@ -196,7 +198,7 @@ export class Visor360 {
       if (this.tex[i]) continue;
       const b = await this.traer(e, i);
       if (turno !== this.turno) { b?.close?.(); return; }
-      if (b) { this.tex[i] = { t: this.subir(b), p: 0 }; this.sucio = true; }
+      const x = this.tex[i]; if (b && x && !x.lig) b.close?.(); else if (b) { if (x) Object.assign(x, { de: x.t, t: this.subir(b), m: 0, lig: false }); else this.tex[i] = { t: this.subir(b), p: 0 }; this.sucio = true; }      // si ya estaba la ligera, se cambia por la buena sin volver a la luz de antes
     }
   }
 
