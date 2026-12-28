@@ -1,8 +1,8 @@
 // Recorrido de la maqueta: torre -> ficha -> balcon -> estancias, con una sola luz para todo.
-import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=07c13b40';
-import { Visor360 } from './visor360.js?v=07c13b40';
-import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=07c13b40';
-import { GiroMovil } from './movil.js?v=07c13b40';
+import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=87b975fa';
+import { Visor360 } from './visor360.js?v=87b975fa';
+import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=87b975fa';
+import { GiroMovil } from './movil.js?v=87b975fa';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -986,7 +986,7 @@ function medir() {
   let a = performance.now(), L = [], peor = [], v = 0;
   const f = (t) => {
     const d = t - a; a = t; if (giro?.anima || giro?.mano || lente.anima && cuerpo.classList.contains('acercando') || torre.viaje) { L.push(d); if (L.length > 90) L.shift(); if (d > 40) peor.push(Math.round(d)); if (peor.length > 6) peor.shift(); }
-    if (++v % 12 === 0) { const m = L.reduce((s, x) => s + x, 0) / Math.max(1, L.length), q = giro?.dato ?? {}; c.textContent = `${Math.round(1000 / (m || 16.7))} cuadros/s   parones ${peor.join(' ') || 'no'}\npinta ${(q.pinta ?? 0).toFixed(1)}  sube ${(q.sube ?? 0).toFixed(1)}  foto ${(q.ms ?? 0).toFixed(0)} ms\nfotos ${giro?.V?.size ?? '-'}  puntos x${(giro?.fluido ?? 0).toFixed(2)} de ${devicePixelRatio}\nperdidas ${q.perdidas ?? '-'}  ${innerWidth}x${innerHeight}  ${giro?.constructor.name}`; }
+    if (++v % 12 === 0) { const m = L.reduce((s, x) => s + x, 0) / Math.max(1, L.length), q = giro?.dato ?? {}; c.textContent = `${Math.round(1000 / (m || 16.7))} cuadros/s   parones ${peor.join(' ') || 'no'}\npinta ${(q.pinta ?? 0).toFixed(1)}  sube ${(q.sube ?? 0).toFixed(1)}  foto ${(q.ms ?? 0).toFixed(0)} ms\nfotos ${giro?.V?.size ?? '-'}  puntos x${((giro?.lienzo.width ?? 0) / innerWidth).toFixed(2)} de ${devicePixelRatio} (al mover x${(giro?.fluido ?? 0).toFixed(2)})\nfoto parada ${giro?.finas?.length ? giro.finas.at(-1).t.n : 'aun no'}\nperdidas ${q.perdidas ?? '-'}  ${innerWidth}x${innerHeight}  ${giro?.constructor.name}`; }
     requestAnimationFrame(f);
   };
   requestAnimationFrame(f);

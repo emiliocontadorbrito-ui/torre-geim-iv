@@ -1,7 +1,7 @@
 // La vuelta en el telefono: lo mismo que giro.js, gastando lo minimo. Las fotos llegan descodificadas de un obrero y suben a la grafica a trozos;
 // se pinta con las dos mas cercanas (dos pasadas, sin sumas con decimales) y, parada o acercandose, con una sola foto plana.
-import { ESTADOS, url } from './medios.js?v=07c13b40';
-import { Giro, ejes, vuelta, limita, rad } from './giro.js?v=07c13b40';
+import { ESTADOS, url } from './medios.js?v=87b975fa';
+import { Giro, ejes, vuelta, limita, rad } from './giro.js?v=87b975fa';
 
 const VERT = `#version 300 es
 precision highp float;
@@ -130,13 +130,13 @@ class Pintor {
   }
 }
 
-const MB = 1048576;
+const MB = 1048576, NIVEL = [2, 1.66, 1.33];                      // puntos de lienzo por punto de pantalla al moverse; parada, siempre todos
 export class GiroMovil extends Giro {
   static sirve() { return typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof DecompressionStream !== 'undefined' && typeof createImageBitmap !== 'undefined'; }
 
   empezar() {
     this.pintor = new Pintor(this.lienzo, this.geo.amplio); this.pintor.teje(...this.malla());
-    Object.assign(this, { V: new Map(), subidas: [], finas: [], cola: [], vuelo: new Set(), esperan: new Map(), fluido: this.fluido0 ?? 2, dato: this.dato ?? { ms: 0, n: 0, perdidas: -1, sube: 0 } }); this.dato.perdidas++;
+    Object.assign(this, { V: new Map(), subidas: [], finas: [], cola: [], vuelo: new Set(), esperan: new Map(), fluido: NIVEL[this.nivel ??= 0], dato: this.dato ?? { ms: 0, n: 0, perdidas: -1, sube: 0 } }); this.dato.perdidas++;
     if (this.dato.perdidas) this.tope_ = Math.max(12, Math.round(this.tope * .6));      // si la grafica se quedo sin sitio, con menos fotos
     if (!this.obreros) {
       const u = new URL('./obrero.js' + new URL(import.meta.url).search, import.meta.url); this.pedidos = new Map(); this.vale = 0;
@@ -228,13 +228,23 @@ export class GiroMovil extends Giro {
     if (this.cuadro) return;
     this.cuadro = requestAnimationFrame((t) => {
       this.cuadro = 0; if (!this.pintor) return; const t0 = performance.now(), anda = this.anima || this.mano;
-      this.compas(t); const queda = this.subir((anda ? 1.6 : 3.2) * MB * (this.ritmo > 22 ? .6 : 1)), t1 = performance.now(); this.pintar(); if (queda) this.pedir();
+      if (anda) this.vigila(); const queda = this.subir((anda ? 1.6 : 3.2) * MB * (this.ritmo > 22 ? .6 : 1)), t1 = performance.now(); this.pintar(); if (queda) this.pedir();
       this.dato.sube += (t1 - t0 - this.dato.sube) * .1; this.dato.pinta = (this.dato.pinta ?? 0) + (performance.now() - t1 - (this.dato.pinta ?? 0)) * .1;
     });
   }
-  compas(t) {
-    const d = t - (this.antes || 0); this.antes = t;
-    if (d > 4 && d < 150 && (this.anima || this.mano)) { this.ritmo = (this.ritmo ?? 16) * .9 + d * .1; if (this.ritmo > 21 && this.fluido > 1) { this.fluido = this.fluido0 = Math.max(1, this.fluido - .34); this.ritmo = 17; } }
+  /** Ritmo de la pantalla mientras algo se mueve, se dibuje o no: el dedo quieto no es lentitud. Solo baja la resolucion si la mitad de los cuadros llegan tarde, y la recupera cuando deja de hacer falta. */
+  vigila() {
+    if (this.late) return; let a = 0, L = [];
+    const f = (t) => {
+      if (!this.pintor || !(this.anima || this.mano || this.sola)) { this.late = 0; return; }
+      this.late = requestAnimationFrame(f); const d = t - a; a = t; if (d > 250 || document.hidden) { L = []; return; }
+      L.push(d); if (L.length < 45) return; const m = [...L].sort((x, y) => x - y)[22]; L = []; this.ritmo = m;
+      if (this.prueba) { const { de, era } = this.prueba; this.prueba = null; if (m > era * .85) { this.nivel = de; this.fijo = true; } }      // bajar no ha servido (ahorro de bateria, por ejemplo): se deja como estaba
+      else if (!this.fijo && m > 23 && this.nivel < NIVEL.length - 1) { this.prueba = { de: this.nivel, era: m }; this.nivel++; this.bien = 0; this.bajas = (this.bajas ?? 0) + 1; }
+      else if (m < 18.5 && this.nivel && this.bajas < 3 && (this.bien = (this.bien ?? 0) + 1) >= 4) { this.nivel--; this.bien = 0; }
+      this.fluido = NIVEL[this.nivel];
+    };
+    this.late = requestAnimationFrame(f);
   }
   camaraDe(j, r) { if (r % this.filas) return this.geo.camara(j / this.sub, r / this.filas); const [x, y, z, rumbo, cab, focal, dx, dy] = this.geo.d.camaras[r / this.filas][j]; return { x, y, z, rumbo, cab, focal, dx, dy }; }
 
@@ -254,7 +264,7 @@ export class GiroMovil extends Giro {
     let viva = false;
     if (A.d < .004) {
       const g = f < .001 ? this.finas.find((q) => q.j === A.v.j && q.r === A.v.r && q.e === a) : null, cuanto = g ? Math.min(1, (ya - g.nace) / 200) : 0; viva = !!g && cuanto < 1;
-      P.plano(usa(A), f, this.marco, this.W, this.H, Math.min(D, g && !this.mano && !this.anima ? 3 : this.fluido), rec, g && { t: g.t, cuanto });
+      P.plano(usa(A), f, this.marco, this.W, this.H, Math.min(D, this.mano || this.anima ? 2 : 3), rec, g && { t: g.t, cuanto });
     } else {
       const B = C.find((c, i) => i && c.v.fondo && c.u * A.u + c.w * A.w < 0 && c.d < A.d * 6 + 1) ?? C[1], k = (c) => (Math.min(1, (ya - c.v.nace) / 160 + .02) / (c.d + .003)) ** 1.6, pa = k(A), pb = B ? k(B) : 0, peso = pa / (pa + pb), cam = this.geo.cam;
       viva = ya - A.v.nace < 170 || (B && ya - B.v.nace < 170);
