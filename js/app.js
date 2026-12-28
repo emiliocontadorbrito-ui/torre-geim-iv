@@ -1,10 +1,10 @@
 // Recorrido de la maqueta: torre -> ficha -> balcon -> estancias, con una sola luz para todo.
-import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=c4d0e438';
-import { Visor360 } from './visor360.js?v=c4d0e438';
-import { Paseo, palanca } from './paseo.js?v=c4d0e438';
-import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=c4d0e438';
-import { GiroMovil } from './movil.js?v=c4d0e438';
-import { Giro3D } from './maqueta.js?v=c4d0e438';
+import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=5a4e4698';
+import { Visor360 } from './visor360.js?v=5a4e4698';
+import { Paseo, palanca } from './paseo.js?v=5a4e4698';
+import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=5a4e4698';
+import { GiroMovil } from './movil.js?v=5a4e4698';
+import { Giro3D } from './maqueta.js?v=5a4e4698';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];

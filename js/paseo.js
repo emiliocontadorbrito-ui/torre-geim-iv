@@ -1,6 +1,6 @@
 // Andar por el piso. Cada panoramica trae la distancia de todo lo que se ve en ella, asi que la foto se levanta en relieve y se puede mirar desde
 // cualquier sitio del suelo libre. Se pintan las dos fotos mas cercanas y en cada punto manda la que lo ve mejor.
-import { ESTADOS, url, leerMedioJSON } from './medios.js?v=c4d0e438';
+import { ESTADOS, url, leerMedioJSON } from './medios.js?v=5a4e4698';
 
 const NX = 1024, NY = 512, TROZOS = 16, PI2 = Math.PI * 2;
 const limita = (x, a, b) => Math.min(b, Math.max(a, x)), vuelta = (a) => a - PI2 * Math.round(a / PI2);
@@ -111,7 +111,8 @@ export class Paseo {
 
   /** La segunda foto: la mas a mano desde aqui, contando hacia donde se va. */
   elegir() {
-    const { d, pos: [u, w] } = this, i = this.libreCerca(u, w), va = this.camino && !this.camino.suave && this.d.pasos[this.camino.id], H = va ? this.sale(this.camino.id, i) : this.haciaDonde(), D = {}; for (const e in d.camaras) if (this.sirve(e) && (d.pasos[e] || e === this.id)) D[e] = this.metros(e)[i];
+    const { d } = this, i0 = this.libreCerca(...this.pos), va = this.camino && !this.camino.suave && this.d.pasos[this.camino.id], H = va ? this.sale(this.camino.id, i0) : this.haciaDonde(), i = va ? this.luego(this.camino.id, i0, 18) : i0, [u, w] = va ? this.centro(i) : this.pos, D = {};      // yendo solo se elige mirando 90 cm mas adelante
+    for (const e in d.camaras) if (this.sirve(e) && (d.pasos[e] || e === this.id)) D[e] = this.metros(e)[i];
     this.D = D; let m = null, k = 1e9;
     for (const e in d.camaras) { if (e === this.id || D[e] === undefined) continue; const c = d.camaras[e], g = Math.atan2(c.u - u, c.v - w), x = D[e] + (this.andando ? .9 * (1 - Math.cos(g - H)) : 0) - (e === this.otra?.id ? .3 : 0) - (e === this.camino?.id ? (this.d.denso ? .5 : 2.5) : 0); if (x < k) { k = x; m = e; } }
     return m;
@@ -184,7 +185,10 @@ export class Paseo {
     if (m) this.camino = { id: m, t: 0, quieta: this.metros(m)[i] < 2.2 }; else { this.empuje = .5; this.sentido = y < -.3 ? -1 : 1; }
   }
   /** Hacia donde echa a andar el camino a una foto. */
-  sale(e, i) { const M = this.metros(e), n = this.d.suelo.n[0]; let k = i; for (let p = 0; p < 18; p++) { let m = M[k], z = k; for (const o of [1, -1, n, -n, n + 1, n - 1, 1 - n, -n - 1]) if (this.d.libre[k + o] && M[k + o] < m) { m = M[k + o]; z = k + o; } if (z === k) break; k = z; } return Math.atan2(k % n - i % n, Math.floor(k / n) - Math.floor(i / n)); }
+  sale(e, i) { const n = this.d.suelo.n[0], k = this.luego(e, i, 18); return Math.atan2(k % n - i % n, Math.floor(k / n) - Math.floor(i / n)); }
+  /** La casilla que toca tras tantos pasos por el camino a una foto. */
+  luego(e, i, N) { const M = this.metros(e), n = this.d.suelo.n[0]; let k = i; for (let p = 0; p < N; p++) { let m = M[k], z = k; for (const o of [1, -1, n, -n, n + 1, n - 1, 1 - n, -n - 1]) if (this.d.libre[k + o] && M[k + o] < m) { m = M[k + o]; z = k + o; } if (z === k) break; k = z; } return k; }
+  centro(i) { const s = this.d.suelo; return [s.u + (i % s.n[0] + .5) * s.paso, s.v + (Math.floor(i / s.n[0]) + .5) * s.paso]; }
   recta(u, v, a, b) { const n = Math.ceil(Math.hypot(a - u, b - v) / .04); for (let k = 1; k < n; k++) if (!this.pisa(u + (a - u) * k / n, v + (b - v) * k / n)) return false; return true; }
   /** Ir solo hasta otra estancia, por las puertas. */
   irA(id) { if (!this.listo || !this.d.camaras[id] || this.metros(id)[this.libreCerca(...this.pos)] > 60) return false; this.camino = { id, t: 0 }; const u_ = url(`pano_${this.piso}_${id}_${ESTADOS[Math.round(this.v.destino ?? this.v.luz)]}.webp`); this.fondo(id); if (u_) fetch(u_).then((r) => r.arrayBuffer()).catch(() => {}); return true; }      // la foto de llegada se va pidiendo ya
@@ -225,7 +229,8 @@ export class Paseo {
     this.preparar(); const { gl, v, d } = this, { width: W, height: H_ } = v.lienzo, e_ = this.nivel > 1 && this.andando ? .7 : 1, w = Math.round(W * e_), h = Math.round(H_ * e_); this.cajas(w, h); const H = v.rumbo + d.camaras[this.id].rumbo * Math.PI / 180, o = this.otra, hay = o && o.p > 0 && this.fondos.get(o.id)?.t && o.tex.some(Boolean), D = (id) => this.metros(id)[this.libreCerca(...this.pos)];
     const i = ESTADOS[Math.round(v.luz)], T = d.tono?.[i] ?? {}, a1 = this.id, b1 = o?.id, pa = 1 / (D(a1) + .3) ** 1.5, pb = hay ? o.p / (D(b1) + .3) ** 1.5 : 0;
     const t = [0, 1, 2].map((k) => ((T[a1]?.[k] ?? 0) * pa ** 1.5 + (hay ? (T[b1]?.[k] ?? 0) * pb ** 1.5 : 0)) / (pa ** 1.5 + pb ** 1.5));      // el ojo se acostumbra a cada estancia
-    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.useProgram(this.prog.p); gl.bindVertexArray(this.vaos[this.nivel > 0 ? 1 : 0]); const U = this.prog.u; gl.uniform1i(U.a, 0); gl.uniform1i(U.b, 1); gl.uniform1i(U.z, 2); gl.uniform2f(U.campo, cx, cy); gl.uniform2f(U.tam, w, h); gl.uniform2f(U.giro, H, v.cabeceo); gl.uniform3f(U.ojo, this.pos[0], this.pos[1], this.alto); gl.viewport(0, 0, w, h);
+    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(this.cara ?? gl.CCW); gl.useProgram(this.prog.p);      // la foto no sabe como es una pared por detras: si se esta al otro lado, no se pinta y se ve lo que hay mas alla
+    gl.bindVertexArray(this.vaos[this.nivel > 0 ? 1 : 0]); const U = this.prog.u; gl.uniform1i(U.a, 0); gl.uniform1i(U.b, 1); gl.uniform1i(U.z, 2); gl.uniform2f(U.campo, cx, cy); gl.uniform2f(U.tam, w, h); gl.uniform2f(U.giro, H, v.cabeceo); gl.uniform3f(U.ojo, this.pos[0], this.pos[1], this.alto); gl.viewport(0, 0, w, h);
     const capa = (k, id, x, y, m) => {
       const c = d.camaras[id], q = T[id] ?? [0, 0, 0]; gl.bindFramebuffer(gl.FRAMEBUFFER, this.caja.L[k].f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.fondos.get(id).t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, y); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, x);
@@ -233,7 +238,7 @@ export class Paseo {
       const n = NX * NY * 6 / TROZOS / (this.nivel > 0 ? 4 : 1); for (const [s, e] of this.gajos(id, H, cx)) gl.drawElements(gl.TRIANGLES, (e - s) * n, gl.UNSIGNED_INT, s * n * 4);
     };
     capa(0, a1, v.tex[A].t, v.tex[B].t, f); if (hay) { const x = o.tex.find(Boolean).t; capa(1, b1, x, x, 0); }
-    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H_); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.useProgram(this.junta.p); gl.uniform1i(this.junta.u.a, 0); gl.uniform1i(this.junta.u.b, 1); gl.uniform2f(this.junta.u.peso, pa, pb);
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H_); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); gl.useProgram(this.junta.p); gl.uniform1i(this.junta.u.a, 0); gl.uniform1i(this.junta.u.b, 1); gl.uniform2f(this.junta.u.peso, pa, pb);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.caja.L[1].t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.caja.L[0].t); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   perdido() { this.prog = this.junta = this.caja = this.gl = null; this.otra = null; this.fondos.clear(); if (this.id) this.fondo(this.id); }
