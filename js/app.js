@@ -1,9 +1,10 @@
 // Recorrido de la maqueta: torre -> ficha -> balcon -> estancias, con una sola luz para todo.
-import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=82907908';
-import { Visor360 } from './visor360.js?v=82907908';
-import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=82907908';
-import { GiroMovil } from './movil.js?v=82907908';
-import { Giro3D } from './maqueta.js?v=82907908';
+import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=81fe54f7';
+import { Visor360 } from './visor360.js?v=81fe54f7';
+import { Paseo, palanca } from './paseo.js?v=81fe54f7';
+import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=81fe54f7';
+import { GiroMovil } from './movil.js?v=81fe54f7';
+import { Giro3D } from './maqueta.js?v=81fe54f7';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -596,6 +597,7 @@ const decir = (t) => { $('#voz').textContent = t; };
 const enfocar = (e) => e?.focus({ preventScroll: true });
 
 async function ir(d, { historial = true, directo = false } = {}) {
+  if (d.vista === 'sala' && S.vista === 'sala' && d.planta === S.planta && d.vivienda === S.vivienda && !directo && !reducido() && cuerpo.classList.contains('con-paseo') && visor.paseo.camino?.id !== d.estancia && visor.paseo.irA(d.estancia)) return;      // de una estancia a otra se va andando; si se vuelve a pedir la misma, de golpe
   const yo = ++turno, sigo = () => yo === turno, antes = { ...S };
   saltarVuelo?.();
   if (giro?.sola && d.vista !== 'torre') giro.soltar(0);      // al elegir algo deja de girar
@@ -680,6 +682,7 @@ async function volar(n, id, llega, sigo) {
 /** Del balcon (o de otra estancia) a la panoramica. */
 async function entrar(d, antes, directo, sigo) {
   visor ??= new Visor360($('#visor'), { reducido: reducido(), alMover: () => { cuerpo.classList.remove('con-pista'); try { sessionStorage.vista360 = 1; } catch { /* modo privado */ } } });
+  if (visor.paseo === undefined) { visor.paseo = Paseo.sirve(visor) ? new Paseo(visor, { alEntrar }) : null; if (visor.paseo) palanca($('#palanca'), visor.paseo, () => visor.primerToque()); }
   visor.reducido = reducido();
   visor.luz = luz.t; visor.destino = Math.round(luz.meta);
   const j = juego(d.planta, d.vivienda), id = d.planta + d.vivienda, E = interiores[j].find((x) => x.id === d.estancia), deSala = antes.vista === 'sala', primera = d.estancia === conPano(j)[0]?.id;
@@ -689,10 +692,10 @@ async function entrar(d, antes, directo, sigo) {
     mira: E[conVideo ? 'entrada' : 'rumbo'] ?? 0,
     baja: conVideo ? 0 : E.baja ?? 0,          // hacia donde mira el video al acabar, para enlazar sin salto
     antes: () => {
-      if (!deSala || directo) return;
+      if (!deSala || directo) { if (visor.paseo) visor.paseo.id = null; return; }
       const f = $('#fundido');                      // copia de lo que se ve, que se desvanece encima de lo nuevo
       visor.medir();
-      if (!visor.copiarEn(f)) return;
+      const hay = visor.copiarEn(f); if (visor.paseo) visor.paseo.id = null; if (!hay) return;
       f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reducido() ? 200 : 900, easing: 'ease' });
     },
   });
@@ -705,10 +708,12 @@ async function entrar(d, antes, directo, sigo) {
   $('#sala').classList.toggle('ya', directo || conVideo);
   // el lienzo necesita tamano antes de pintar
   visor.medir();
+  const andar = visor.paseo?.abrir(j);
   const ok = await abrir();
   if (!sigo() || ok === null) return;
   if (!ok) { quitarVideo(); decir('Esta estancia todavía no tiene imagen'); return ir({ vista: hayBalcon(d.planta, d.vivienda) ? 'balcon' : 'ficha', planta: d.planta, vivienda: d.vivienda }, { historial: false }); }
   S.estancia = d.estancia;
+  andar?.then((si) => { cuerpo.classList.toggle('con-paseo', si); $('#palanca').inert = !si; if (si && sigo()) visor.paseo.situar(d.estancia); });
   visor.dibujar();
   visor.encender();
   $('#sala').classList.add('visible');
@@ -721,6 +726,14 @@ async function entrar(d, antes, directo, sigo) {
   if (!deSala || document.activeElement === cuerpo) enfocar($('#visor'));
 }
 
+/** Se ha cruzado una puerta andando: cambia el rotulo, la lista y la direccion, sin tocar la vista. */
+function alEntrar(estancia) {
+  if (S.vista !== 'sala' || S.estancia === estancia) return;
+  S.estancia = estancia; const e = interiores[juego(S.planta, S.vivienda)].find((x) => x.id === estancia), id = S.planta + S.vivienda, n = nombrar(e);
+  $('#situacion .lugar').textContent = n; document.title = [n, id, D.marca].join(' · '); pintarEstancias({ ...S }); history.replaceState(null, '', lugar(S));
+  $('#visor').setAttribute('aria-label', `${n}, vista en 360 grados. Flechas para mirar, W y S para andar, más y menos para acercar, Inicio para volver al frente.`); decir(n);
+}
+
 function cerrarSala() {
   cuerpo.classList.remove('con-pista');
   const s = $('#sala');
@@ -728,7 +741,7 @@ function cerrarSala() {
   s.classList.remove('ya', 'visible');
   visor.apagar();
   const t = visor.turno;
-  setTimeout(() => { if (visor.turno === t && !s.classList.contains('visible')) { visor.turno++; visor.soltar(); visor.estancia = null; } }, 1300);
+  setTimeout(() => { if (visor.turno === t && !s.classList.contains('visible')) { visor.turno++; visor.paseo?.cerrar(); cuerpo.classList.remove('con-paseo'); visor.soltar(); visor.estancia = null; } }, 1300);
 }
 
 function pintarEstancias(d) {
@@ -920,6 +933,8 @@ function eventos() {
     else if (S.vista === 'balcon') ir({ vista: 'ficha', planta: S.planta, vivienda: S.vivienda });
     else if (S.vista === 'ficha') ir({ vista: 'torre' });
   });
+  const anda = (e, si) => { const k = e.key.toLowerCase(); if (!'wasd'.includes(k) || k.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || S.vista !== 'sala' || !visor?.paseo) return; si ? visor.paseo.teclas.add(k) : visor.paseo.teclas.delete(k); if (si) visor.primerToque(); };
+  addEventListener('keydown', (e) => anda(e, true)); addEventListener('keyup', (e) => anda(e, false)); addEventListener('blur', () => visor?.paseo?.teclas.clear());
   addEventListener('popstate', () => ir(leerLugar(), { historial: false }));
   addEventListener('resize', () => { recolocar(); if (!torre.viaje) lente.ir(lente.meta[0], undefined, 0); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && giro?.sola) { giro.soltar(0); $('#sola').setAttribute('aria-pressed', 'false'); } });
@@ -953,7 +968,7 @@ async function arrancar() {
   await Promise.race([lista, espera(6000)]);
   recolocar();
   poner('torre');
-  window.maqueta = { giro, lente, geo, torre, ir };      // para probar desde la consola
+  window.maqueta = { giro, lente, geo, torre, ir, get visor() { return visor; } };      // para probar desde la consola
   if (giro) { alParar(); lente.avisa(); if (giro.hay && !navigator.connection?.saveData) { if (giro.m3) { const c = $('#carga'); c.classList.add('medida'); giro.alAvanzar = (x) => c.style.setProperty('--avance', x); giro.usar(); await Promise.race([giro.espera3D(), espera(6000)]); } else setTimeout(() => giro.usar(), 900); } }      // lo primero de la vuelta se trae solo cuando ya se ve la portada
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);      // al entrar, siempre el edificio, aunque la direccion guarde una planta de otra visita
   cuerpo.classList.remove('cargando');
@@ -989,7 +1004,7 @@ function medir() {
   let a = performance.now(), L = [], peor = [], v = 0;
   const f = (t) => {
     const d = t - a; a = t; if (giro?.anima || giro?.mano || lente.anima && cuerpo.classList.contains('acercando') || torre.viaje) { L.push(d); if (L.length > 90) L.shift(); if (d > 40) peor.push(Math.round(d)); if (peor.length > 6) peor.shift(); }
-    if (++v % 12 === 0) { const m = L.reduce((s, x) => s + x, 0) / Math.max(1, L.length), q = giro?.dato ?? {}; c.textContent = `${Math.round(1000 / (m || 16.7))} cuadros/s   parones ${peor.join(' ') || 'no'}\npinta ${(q.pinta ?? 0).toFixed(1)}  sube ${(q.sube ?? 0).toFixed(1)}  foto ${(q.ms ?? 0).toFixed(0)} ms\nfotos ${giro?.V?.size ?? '-'}  puntos x${((giro?.lienzo.width ?? 0) / innerWidth).toFixed(2)} de ${devicePixelRatio} (al mover x${(giro?.fluido ?? 0).toFixed(2)})\nfoto parada ${giro?.finas?.length ? giro.finas.at(-1).t.n : 'aun no'}\nperdidas ${q.perdidas ?? '-'}  ${innerWidth}x${innerHeight}  ${giro?.constructor.name}` + (giro?.m3 ? `\nmaqueta ${giro.en3D ? 'si, ' + giro.m3.luz : 'no'}  carga ${q.carga3 ?? '-'} ms  prueba ${q.mide?.join(' ') ?? '-'} ms\nnivel ${giro.nivel} de ${giro.NIVEL.length - 1}  foto encima ${(giro.fa ?? 0).toFixed(2)}` : '\nsin maqueta'); }
+    if (++v % 12 === 0) { const m = L.reduce((s, x) => s + x, 0) / Math.max(1, L.length), q = giro?.dato ?? {}; c.textContent = `${Math.round(1000 / (m || 16.7))} cuadros/s   parones ${peor.join(' ') || 'no'}\npinta ${(q.pinta ?? 0).toFixed(1)}  sube ${(q.sube ?? 0).toFixed(1)}  foto ${(q.ms ?? 0).toFixed(0)} ms\nfotos ${giro?.V?.size ?? '-'}  puntos x${((giro?.lienzo.width ?? 0) / innerWidth).toFixed(2)} de ${devicePixelRatio} (al mover x${(giro?.fluido ?? 0).toFixed(2)})\nfoto parada ${giro?.finas?.length ? giro.finas.at(-1).t.n : 'aun no'}\nperdidas ${q.perdidas ?? '-'}  ${innerWidth}x${innerHeight}  ${giro?.constructor.name}` + (visor?.paseo?.id ? `\npaseo ${visor.paseo.ritmo.toFixed(0)} ms, nivel ${visor.paseo.nivel}` : '') + (giro?.m3 ? `\nmaqueta ${giro.en3D ? 'si, ' + giro.m3.luz : 'no'}  carga ${q.carga3 ?? '-'} ms  prueba ${q.mide?.join(' ') ?? '-'} ms\nnivel ${giro.nivel} de ${giro.NIVEL.length - 1}  foto encima ${(giro.fa ?? 0).toFixed(2)}` : '\nsin maqueta'); }
     requestAnimationFrame(f);
   };
   requestAnimationFrame(f);

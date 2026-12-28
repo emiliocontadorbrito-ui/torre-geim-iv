@@ -38,11 +38,21 @@ async function fondo(u, w, cerca) {
   return { w, h, datos: o.buffer };
 }
 
+/** Distancias de una habitacion: lo mismo, sin calcular bordes. Dos bytes por punto. */
+async function relieve(u, w) {
+  const s = new Uint8Array(await new Response((await lee(u)).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = s.length / 2, v = new Uint16Array(n), o = new Uint8Array(n * 2); if (n % w) throw new Error('distancias rotas');
+  for (let i = 0; i < n; i++) {
+    const x = i % w, a = x ? v[i - 1] : 0, b = i >= w ? v[i - w] : 0, c = x && i >= w ? v[i - w - 1] : 0, p = c >= Math.max(a, b) ? Math.min(a, b) : c <= Math.min(a, b) ? Math.max(a, b) : a + b - c, e = s[i] | s[n + i] << 8;
+    v[i] = p + (e & 1 ? -(e + 1 >> 1) : e >> 1); o[i * 2] = v[i] >> 8; o[i * 2 + 1] = v[i] & 255;
+  }
+  return o.buffer;
+}
+
 self.onmessage = async ({ data: q }) => {
   if (q.limpia) { for (const x of lienzos.values()) x.canvas.width = x.canvas.height = 1; lienzos.clear(); return; }
   const t = performance.now();
   try {
-    const [f, z, d] = await Promise.all([q.foto ? foto(q.foto, q.alfa) : null, q.fondo ? fondo(q.fondo, q.ancho, q.cerca) : null, q.datos ? datos(q.datos, q.tira) : null]);
+    const [f, z, d] = await Promise.all([q.foto ? foto(q.foto, q.alfa) : null, q.fondo ? fondo(q.fondo, q.ancho, q.cerca) : null, q.datos ? datos(q.datos, q.tira) : q.relieve ? relieve(q.relieve, q.ancho) : null]);
     self.postMessage({ id: q.id, foto: f, fondo: z, datos: d, ms: performance.now() - t }, [f?.datos, z?.datos, d].filter(Boolean));
   } catch (e) { self.postMessage({ id: q.id, falla: String(e) }); }
 };

@@ -3,7 +3,7 @@
 // mezcla dos panoramicas (los dos estados de luz vecinos), asi que la luz cambia sin
 // tocar la orientacion. Sin WebGL queda un modo plano en 2D con el mismo manejo.
 
-import { ESTADOS, bitmap, url } from './medios.js?v=82907908';
+import { ESTADOS, bitmap, url } from './medios.js?v=81fe54f7';
 
 const VERTICES = `
 attribute vec2 p; varying vec2 v;
@@ -73,7 +73,7 @@ export class Visor360 {
     const prog = gl.createProgram();
     gl.attachShader(prog, compila(gl.VERTEX_SHADER, VERTICES));
     gl.attachShader(prog, compila(gl.FRAGMENT_SHADER, PIXELES));
-    gl.linkProgram(prog); gl.useProgram(prog);
+    gl.linkProgram(prog); gl.useProgram(prog); this.prog = prog;
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const p = gl.getAttribLocation(prog, 'p');
@@ -110,18 +110,19 @@ export class Visor360 {
 
   // ------------------------------------------------------------ en un movil
   // Una sola luz en la grafica; se descodifica aparte y se sube a trocitos, uno por cuadro, para que la vista no de tirones.
-  aparte(foto) {
+  aparte(foto) { return this.pedir({ foto }); }
+  pedir(q) {
     if (!this.obrero) {
       this.obrero = new Worker(new URL('./obrero.js' + new URL(import.meta.url).search, import.meta.url)); this.pedidos = new Map(); this.vale = 0;
       this.obrero.onmessage = ({ data }) => { this.pedidos.get(data.id)?.(data); this.pedidos.delete(data.id); };
       this.obrero.onerror = () => { this.justo = false; for (const f of this.pedidos.values()) f({ falla: 'obrero' }); this.pedidos.clear(); };
     }
-    const id = ++this.vale; return new Promise((f) => { this.pedidos.set(id, f); this.obrero.postMessage({ id, foto }); });
+    const id = ++this.vale; return new Promise((f) => { this.pedidos.set(id, f); this.obrero.postMessage({ id, ...q }); });
   }
-  async poco(estancia, i, turno) {
+  async poco(estancia, i, turno, vale = () => turno === this.turno) {
     const u = url(`pano_${estancia}_${ESTADOS[i]}.webp`); if (!u) return null;
-    let d; for (let k = 0; k < 3; k++) { d = await this.aparte(new URL(u, document.baseURI).href); if (!d.falla || turno !== this.turno || !this.justo) break; await new Promise((r) => setTimeout(r, 700 * 2 ** k)); }
-    this.obrero.postMessage({ limpia: 1 }); if (d.falla || turno !== this.turno) return null;
+    let d; for (let k = 0; k < 3; k++) { d = await this.aparte(new URL(u, document.baseURI).href); if (!d.falla || !vale() || !this.justo) break; await new Promise((r) => setTimeout(r, 700 * 2 ** k)); }
+    this.obrero.postMessage({ limpia: 1 }); if (d.falla || !vale()) return null;
     const { gl } = this, { w, h, datos } = d.foto, v = new Uint8Array(datos), t = gl.createTexture(), n = 128;
     const ata = () => { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t); };
     ata(); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
@@ -129,7 +130,7 @@ export class Visor360 {
     for (let y = 0; y < h; y += n) {
       const m = Math.min(n, h - y); ata(); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, m, gl.RGBA, gl.UNSIGNED_BYTE, v.subarray(y * w * 4, (y + m) * w * 4));
       await Promise.race([new Promise((r) => requestAnimationFrame(r)), new Promise((r) => setTimeout(r, 60))]);
-      if (turno !== this.turno || gl.isContextLost()) { gl.deleteTexture(t); return null; }
+      if (!vale() || gl.isContextLost()) { gl.deleteTexture(t); return null; }
     }
     return t;
   }
@@ -177,14 +178,19 @@ export class Visor360 {
     this.estancia = estancia;
     this.tex[orden[k - 1]] = { t: this.subir(primera), p: 1 };
     this.colocar(mira, baja, zoom);
-    (async () => {
-      for (; k < orden.length; k++) {
-        const b = await this.traer(estancia, orden[k]);
-        if (turno !== this.turno) { b?.close?.(); return; }
-        if (b) { this.tex[orden[k]] = { t: this.subir(b), p: 0 }; this.sucio = true; }
-      }
-    })();
+    this.completar();
     return true;
+  }
+
+  /** Las luces que falten de la estancia en la que se esta (en un movil no: solo cabe una). */
+  async completar() {
+    const turno = this.turno, e = this.estancia;
+    for (const i of [0, 1, 2].sort((x, y) => Math.abs(x - this.luz) - Math.abs(y - this.luz) || x - y)) {
+      if (this.tex[i]) continue;
+      const b = await this.traer(e, i);
+      if (turno !== this.turno) { b?.close?.(); return; }
+      if (b) { this.tex[i] = { t: this.subir(b), p: 0 }; this.sucio = true; }
+    }
   }
 
   colocar(mira, baja, zoom) {
@@ -231,6 +237,8 @@ export class Visor360 {
     const [A, B, f] = par, { width: w, height: h } = this.lienzo, [cx, cy] = this.campos();
     const gl = this.gl;
     if (!gl) return this.dibujarPlano(A, B, f, cx, cy);
+    if (this.paseo?.fuera) return this.paseo.dibujar(A, B, f, cx, cy);
+    gl.useProgram(this.prog);
     gl.viewport(0, 0, w, h);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex[A].t);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tex[B].t);
@@ -272,12 +280,13 @@ export class Visor360 {
     requestAnimationFrame(this.cuadro);
   }
 
-  apagar() { this.activo = false; this.teclas.clear(); this.dedos.clear(); this.lienzo.classList.remove('agarrado'); }
+  apagar() { this.activo = false; if (this.paseo) { this.paseo.mando = [0, 0]; this.paseo.teclas.clear(); this.paseo.camino = null; } this.teclas.clear(); this.dedos.clear(); this.lienzo.classList.remove('agarrado'); }
 
   cuadro(ahora) {
     if (!this.activo) return;
     const dt = Math.min(.05, (ahora - this.antes) / 1000); this.antes = ahora;
     this.medir();
+    this.paseo?.paso(dt);
     this.paso(dt);
     for (const x of this.tex) if (x && x.p < 1) { x.p = this.reducido ? 1 : Math.min(1, x.p + dt / .6); this.sucio = true; }
     if (this.justo) this.vela();
@@ -360,7 +369,7 @@ export class Visor360 {
     l.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.turno++; this.tex = [null, null, null]; });
     l.addEventListener('webglcontextrestored', () => {
       const e = this.estancia, giro = [this.oRumbo, this.oCabeceo];
-      this.arrancarGL();
+      this.arrancarGL(); this.paseo?.perdido();
       if (e) this.abrir(e).then(() => { [this.oRumbo, this.oCabeceo] = giro; [this.rumbo, this.cabeceo] = giro; this.sucio = true; });
     });
   }
