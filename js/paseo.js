@@ -1,6 +1,6 @@
 // Andar por el piso. Cada panoramica trae la distancia de todo lo que se ve en ella, asi que la foto se levanta en relieve y se puede mirar desde
 // cualquier sitio del suelo libre. Se pintan las dos fotos mas cercanas y en cada punto manda la que lo ve mejor.
-import { ESTADOS, url, leerMedioJSON } from './medios.js?v=5a4e4698';
+import { ESTADOS, url, leerMedioJSON } from './medios.js?v=0d555e25';
 
 const NX = 1024, NY = 512, TROZOS = 16, PI2 = Math.PI * 2;
 const limita = (x, a, b) => Math.min(b, Math.max(a, x)), vuelta = (a) => a - PI2 * Math.round(a / PI2);
@@ -111,7 +111,7 @@ export class Paseo {
 
   /** La segunda foto: la mas a mano desde aqui, contando hacia donde se va. */
   elegir() {
-    const { d } = this, i0 = this.libreCerca(...this.pos), va = this.camino && !this.camino.suave && this.d.pasos[this.camino.id], H = va ? this.sale(this.camino.id, i0) : this.haciaDonde(), i = va ? this.luego(this.camino.id, i0, 18) : i0, [u, w] = va ? this.centro(i) : this.pos, D = {};      // yendo solo se elige mirando 90 cm mas adelante
+    const { d } = this, i0 = this.libreCerca(...this.pos), va = this.camino && !this.camino.suave && this.d.pasos[this.camino.id], H = va ? this.sale(this.camino.id, i0) : this.haciaDonde(), i = va ? this.luego(this.camino.id, i0, 18) : i0, [u, w] = this.pos, D = {};      // yendo solo se elige mirando 90 cm mas adelante, pero sin saltarse la que aun no se ha pasado
     for (const e in d.camaras) if (this.sirve(e) && (d.pasos[e] || e === this.id)) D[e] = this.metros(e)[i];
     this.D = D; let m = null, k = 1e9;
     for (const e in d.camaras) { if (e === this.id || D[e] === undefined) continue; const c = d.camaras[e], g = Math.atan2(c.u - u, c.v - w), x = D[e] + (this.andando ? .9 * (1 - Math.cos(g - H)) : 0) - (e === this.otra?.id ? .3 : 0) - (e === this.camino?.id ? (this.d.denso ? .5 : 2.5) : 0); if (x < k) { k = x; m = e; } }
