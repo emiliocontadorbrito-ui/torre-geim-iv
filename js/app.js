@@ -1,9 +1,9 @@
 // Recorrido de la maqueta: torre -> ficha -> balcon -> estancias, con una sola luz para todo.
-import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=6b8b9bf4';
-import { Visor360 } from './visor360.js?v=6b8b9bf4';
-import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=6b8b9bf4';
-import { GiroMovil } from './movil.js?v=6b8b9bf4';
-import { Giro3D } from './maqueta.js?v=6b8b9bf4';
+import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=82907908';
+import { Visor360 } from './visor360.js?v=82907908';
+import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=82907908';
+import { GiroMovil } from './movil.js?v=82907908';
+import { Giro3D } from './maqueta.js?v=82907908';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -53,7 +53,7 @@ function aplicarLuz() {
 }
 
 function rotularLuz() {
-  const i = Math.round(luz.meta); if (giro) giro.destino = i; const nombre = $(`[data-luz="${i}"]`).textContent;
+  const i = Math.round(luz.meta); if (giro) giro.destino = i; if (visor) visor.destino = i; const nombre = $(`[data-luz="${i}"]`).textContent;
   $$('[data-luz]').forEach((e) => e.classList.toggle('viva', +e.dataset.luz === i));
   const m = $('#luz-mando');
   m.setAttribute('aria-valuenow', i); m.setAttribute('aria-valuetext', nombre);
@@ -681,7 +681,7 @@ async function volar(n, id, llega, sigo) {
 async function entrar(d, antes, directo, sigo) {
   visor ??= new Visor360($('#visor'), { reducido: reducido(), alMover: () => { cuerpo.classList.remove('con-pista'); try { sessionStorage.vista360 = 1; } catch { /* modo privado */ } } });
   visor.reducido = reducido();
-  visor.luz = luz.t;
+  visor.luz = luz.t; visor.destino = Math.round(luz.meta);
   const j = juego(d.planta, d.vivienda), id = d.planta + d.vivienda, E = interiores[j].find((x) => x.id === d.estancia), deSala = antes.vista === 'sala', primera = d.estancia === conPano(j)[0]?.id;
   let conVideo = false;
   const abrir = () => visor.abrir(`${j}_${d.estancia}`, {

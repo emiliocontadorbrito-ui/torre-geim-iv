@@ -3,7 +3,7 @@
 // mezcla dos panoramicas (los dos estados de luz vecinos), asi que la luz cambia sin
 // tocar la orientacion. Sin WebGL queda un modo plano en 2D con el mismo manejo.
 
-import { ESTADOS, bitmap } from './medios.js?v=6b8b9bf4';
+import { ESTADOS, bitmap, url } from './medios.js?v=82907908';
 
 const VERTICES = `
 attribute vec2 p; varying vec2 v;
@@ -83,6 +83,7 @@ export class Visor360 {
     // En un movil no se pasa de 4096 de ancho: tres panoramicas de 8192 son 400 MB de grafica
     const movil = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) < 8;
     this.maximo = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), movil ? 4096 : 8192);
+    this.justo = this.gl2 && matchMedia('(pointer: coarse)').matches && typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined';
   }
 
   subir(b) {
@@ -107,6 +108,43 @@ export class Visor360 {
     this.tex = [null, null, null];
   }
 
+  // ------------------------------------------------------------ en un movil
+  // Una sola luz en la grafica; se descodifica aparte y se sube a trocitos, uno por cuadro, para que la vista no de tirones.
+  aparte(foto) {
+    if (!this.obrero) {
+      this.obrero = new Worker(new URL('./obrero.js' + new URL(import.meta.url).search, import.meta.url)); this.pedidos = new Map(); this.vale = 0;
+      this.obrero.onmessage = ({ data }) => { this.pedidos.get(data.id)?.(data); this.pedidos.delete(data.id); };
+      this.obrero.onerror = () => { this.justo = false; for (const f of this.pedidos.values()) f({ falla: 'obrero' }); this.pedidos.clear(); };
+    }
+    const id = ++this.vale; return new Promise((f) => { this.pedidos.set(id, f); this.obrero.postMessage({ id, foto }); });
+  }
+  async poco(estancia, i, turno) {
+    const u = url(`pano_${estancia}_${ESTADOS[i]}.webp`); if (!u) return null;
+    let d; for (let k = 0; k < 3; k++) { d = await this.aparte(new URL(u, document.baseURI).href); if (!d.falla || turno !== this.turno || !this.justo) break; await new Promise((r) => setTimeout(r, 700 * 2 ** k)); }
+    this.obrero.postMessage({ limpia: 1 }); if (d.falla || turno !== this.turno) return null;
+    const { gl } = this, { w, h, datos } = d.foto, v = new Uint8Array(datos), t = gl.createTexture(), n = 128;
+    const ata = () => { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t); };
+    ata(); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+    for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+    for (let y = 0; y < h; y += n) {
+      const m = Math.min(n, h - y); ata(); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, m, gl.RGBA, gl.UNSIGNED_BYTE, v.subarray(y * w * 4, (y + m) * w * 4));
+      await Promise.race([new Promise((r) => requestAnimationFrame(r)), new Promise((r) => setTimeout(r, 60))]);
+      if (turno !== this.turno || gl.isContextLost()) { gl.deleteTexture(t); return null; }
+    }
+    return t;
+  }
+  /** La luz a la que se va: si no esta, se trae; cuando ya se ve entera, las demas se sueltan. */
+  vela() {
+    const i = Math.round(this.destino ?? this.luz), x = this.tex[i];
+    if (x) { if (x.p >= 1 && Math.abs(this.luz - i) < .01) this.tex.forEach((y, j) => { if (y && j !== i) { this.gl.deleteTexture(y.t); this.tex[j] = null; } }); return; }
+    if (this.trayendo || this.falta?.has(i) || !this.estancia) return;
+    const turno = this.turno; this.trayendo = true;
+    this.poco(this.estancia, i, turno).then((t) => {
+      if (turno !== this.turno) return; this.trayendo = false;
+      if (t) { this.tex[i] = { t, p: 0 }; this.sucio = true; } else (this.falta ??= new Set()).add(i);
+    });
+  }
+
   async traer(estancia, i) {
     let b = await bitmap(`pano_${estancia}_${ESTADOS[i]}.webp`);
     if (b && this.gl && b.width > this.maximo) {
@@ -124,6 +162,12 @@ export class Visor360 {
   async abrir(estancia, { antes = () => {}, zoom = .9, mira = 0, baja = 0 } = {}) {
     const turno = ++this.turno;
     const orden = [0, 1, 2].sort((x, y) => Math.abs(x - this.luz) - Math.abs(y - this.luz) || x - y);
+    if (this.justo) {
+      let t = null, i; this.trayendo = false; this.falta = new Set();
+      for (i of [Math.round(this.destino ?? this.luz), ...orden]) { if (!this.falta.has(i) && (t = await this.poco(estancia, i, turno))) break; if (turno !== this.turno) return null; this.falta.add(i); if (!this.justo) return this.abrir(estancia, { antes, zoom, mira, baja }); }
+      if (!t) return false;
+      antes(); this.soltar(); this.estancia = estancia; this.tex[i] = { t, p: 1 }; this.colocar(mira, baja, zoom); return true;
+    }
     let primera = null, k = 0;
     for (; k < orden.length && !primera; k++) primera = await this.traer(estancia, orden[k]);
     if (turno !== this.turno) { primera?.close?.(); return null; }
@@ -132,8 +176,7 @@ export class Visor360 {
     this.soltar();
     this.estancia = estancia;
     this.tex[orden[k - 1]] = { t: this.subir(primera), p: 1 };
-    Object.assign(this, { rumbo: mira * Math.PI / 180, cabeceo: -baja * Math.PI / 180, oRumbo: mira * Math.PI / 180, oCabeceo: -baja * Math.PI / 180, vRumbo: 0, vCabeceo: 0, zoom: this.reducido ? 1 : zoom, oZoom: 1 });
-    this.sucio = true;
+    this.colocar(mira, baja, zoom);
     (async () => {
       for (; k < orden.length; k++) {
         const b = await this.traer(estancia, orden[k]);
@@ -142,6 +185,11 @@ export class Visor360 {
       }
     })();
     return true;
+  }
+
+  colocar(mira, baja, zoom) {
+    Object.assign(this, { rumbo: mira * Math.PI / 180, cabeceo: -baja * Math.PI / 180, oRumbo: mira * Math.PI / 180, oCabeceo: -baja * Math.PI / 180, vRumbo: 0, vCabeceo: 0, zoom: this.reducido ? 1 : zoom, oZoom: 1 });
+    this.sucio = true;
   }
 
   ponerLuz(t) { this.luz = t; this.sucio = true; }
@@ -232,6 +280,7 @@ export class Visor360 {
     this.medir();
     this.paso(dt);
     for (const x of this.tex) if (x && x.p < 1) { x.p = this.reducido ? 1 : Math.min(1, x.p + dt / .6); this.sucio = true; }
+    if (this.justo) this.vela();
     if (this.sucio) { this.sucio = false; this.dibujar(); }
     requestAnimationFrame(this.cuadro);
   }
@@ -308,7 +357,7 @@ export class Visor360 {
     });
     l.addEventListener('keyup', (e) => this.teclas.delete(e.key));
     l.addEventListener('blur', () => this.teclas.clear());
-    l.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.tex = [null, null, null]; });
+    l.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.turno++; this.tex = [null, null, null]; });
     l.addEventListener('webglcontextrestored', () => {
       const e = this.estancia, giro = [this.oRumbo, this.oCabeceo];
       this.arrancarGL();
