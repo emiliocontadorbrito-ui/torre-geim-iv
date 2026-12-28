@@ -1,6 +1,6 @@
 // Andar por el piso. Cada panoramica trae la distancia de todo lo que se ve en ella, asi que la foto se levanta en relieve y se puede mirar desde
 // cualquier sitio del suelo libre. Se pintan las dos fotos mas cercanas y en cada punto manda la que lo ve mejor.
-import { ESTADOS, url, leerMedioJSON } from './medios.js?v=81fe54f7';
+import { ESTADOS, url, leerMedioJSON } from './medios.js?v=c4d0e438';
 
 const NX = 1024, NY = 512, TROZOS = 16, PI2 = Math.PI * 2;
 const limita = (x, a, b) => Math.min(b, Math.max(a, x)), vuelta = (a) => a - PI2 * Math.round(a / PI2);
@@ -60,7 +60,7 @@ export class Paseo {
     if (!d) {
       d = await leerMedioJSON(`paseo_${j}.json`); if (!d) return false;
       const s = d.suelo, b = Uint8Array.from(atob(s.libre), (c) => c.charCodeAt(0)), n = s.n[0] * s.n[1]; d.libre = new Uint8Array(n); for (let i = 0; i < n; i++) d.libre[i] = b[i >> 3] >> (7 - (i & 7)) & 1;
-      d.pasos = {}; this.planos.set(j, d);
+      d.pasos = {}; d.denso = Object.keys(d.camaras).some((e) => e.includes('~')); this.planos.set(j, d);
     }
     if (this.piso !== j) return false; this.d = d; return true;
   }
@@ -111,9 +111,9 @@ export class Paseo {
 
   /** La segunda foto: la mas a mano desde aqui, contando hacia donde se va. */
   elegir() {
-    const { d, pos: [u, w] } = this, i = this.libreCerca(u, w), H = this.haciaDonde(), D = {}; for (const e in d.camaras) if (this.sirve(e) && (d.pasos[e] || e === this.id)) D[e] = this.metros(e)[i];
+    const { d, pos: [u, w] } = this, i = this.libreCerca(u, w), va = this.camino && !this.camino.suave && this.d.pasos[this.camino.id], H = va ? this.sale(this.camino.id, i) : this.haciaDonde(), D = {}; for (const e in d.camaras) if (this.sirve(e) && (d.pasos[e] || e === this.id)) D[e] = this.metros(e)[i];
     this.D = D; let m = null, k = 1e9;
-    for (const e in d.camaras) { if (e === this.id || D[e] === undefined) continue; const c = d.camaras[e], g = Math.atan2(c.u - u, c.v - w), x = D[e] + (this.andando ? .9 * (1 - Math.cos(g - H)) : 0) - (e === this.otra?.id ? .3 : 0) - (e === this.camino?.id ? .5 : 0); if (x < k) { k = x; m = e; } }
+    for (const e in d.camaras) { if (e === this.id || D[e] === undefined) continue; const c = d.camaras[e], g = Math.atan2(c.u - u, c.v - w), x = D[e] + (this.andando ? .9 * (1 - Math.cos(g - H)) : 0) - (e === this.otra?.id ? .3 : 0) - (e === this.camino?.id ? (this.d.denso ? .5 : 2.5) : 0); if (x < k) { k = x; m = e; } }
     return m;
   }
   haciaDonde() { const c = this.d.camaras[this.id]; return this.v.oRumbo + c.rumbo * Math.PI / 180; }
@@ -143,7 +143,7 @@ export class Paseo {
     if (x || y || lado) { this.camino = null; this.quieto = 0; } else if (!this.camino && this.listo && (this.quieto += dt) > .12 && this.quieto < 9 && this.D && this.fuera) this.asentar();
     if (x) { const g = Math.sign(x) * Math.abs(x) ** 1.6 * 1.75 * dt; v.oRumbo += g; v.vRumbo = 0; }
     const H = this.haciaDonde(); let mu = Math.sin(H) * y + Math.cos(H) * lado, mv = Math.cos(H) * y - Math.sin(H) * lado, m = Math.hypot(mu, mv); if (m > 1) { mu /= m; mv /= m; }
-    let R = 1.55; if (this.camino) [mu, mv, R] = this.guia(dt);
+    let R = 1.55; if (this.camino) [mu, mv, R] = this.guia(dt); if (!this.camino?.suave) R *= this.freno();
     const k = 1 - Math.exp(-dt * (m || this.camino ? 7 : 11)); this.va[0] += (mu * R - this.va[0]) * k; this.va[1] += (mv * R - this.va[1]) * k; if (!m && !this.camino && Math.hypot(...this.va) < .01) this.va = [0, 0];
     if (this.listo && (this.va[0] || this.va[1])) { this.mover(this.va[0] * dt, this.va[1] * dt); v.sucio = true; }
     const c = this.d.camaras[this.id]; if (Math.abs(this.alto - c.z) > 1e-4) { this.alto += (c.z - this.alto) * (1 - Math.exp(-dt * 3)); v.sucio = true; }
@@ -154,6 +154,11 @@ export class Paseo {
     else if (o && !o.va && o.p < 1 && o.tex.some(Boolean) && this.fondos.get(o.id)?.t) { o.p = Math.min(1, o.p + dt / .35); v.sucio = true; }
     if (o && !o.va) this.luzDe(o);
     if (o && o.p >= 1 && this.D && !this.quiere && v.tex.every((q) => !q || q.p >= 1)) { const i = this.libreCerca(...this.pos); if (this.metros(o.id)[i] < this.metros(this.id)[i] - .15 && o.tex.some(Boolean)) this.cambiar(); }
+  }
+  /** Si la foto que toca todavia no ha llegado, se afloja el paso: mejor esperar un momento que ver la imagen estirada. */
+  freno() {
+    if (!this.listo) return 1; const c = this.d.camaras[this.id], l = Math.hypot(c.u - this.pos[0], c.v - this.pos[1]), o = this.otra; if (l < .55 || (o && !this.quiere && o.p > .4)) { this.falto = 0; return 1; }
+    this.falto = (this.falto ?? 0) + 1; return this.falto > 240 ? 1 : limita(1.35 - l * .8, .12, 1);      // como mucho unos segundos: sin conexion se sigue andando
   }
   /** Da el paso; si hay algo delante, resbala por el lado que este libre. */
   mover(u, v) {
@@ -167,7 +172,7 @@ export class Paseo {
   }
   /** Al soltar, se acaba el paso en la foto mas a mano (mejor si esta delante): parado siempre se ve una foto entera. */
   asentar() {
-    const i = this.libreCerca(...this.pos), H = this.haciaDonde(), R = (this.d.denso ??= Object.keys(this.d.camaras).some((e) => e.includes('~'))) ? 1.7 : .7; let m = null, k = 2.4;
+    const i = this.libreCerca(...this.pos), H = this.haciaDonde(), R = this.d.denso ? 1.7 : .7; let m = null, k = 2.4;
     for (const e in this.d.camaras) { if (!this.sirve(e) || !this.d.pasos[e]) continue; const c = this.d.camaras[e], l = this.metros(e)[i], x = l + .3 * (1 - Math.cos(Math.atan2(c.u - this.pos[0], c.v - this.pos[1]) - H)) * Math.min(1, l); if (l < R && x < k) { k = x; m = e; } }
     if (m) this.camino = { id: m, t: 0, suave: true }; else this.quieto = 9;
   }
@@ -182,7 +187,7 @@ export class Paseo {
   sale(e, i) { const M = this.metros(e), n = this.d.suelo.n[0]; let k = i; for (let p = 0; p < 18; p++) { let m = M[k], z = k; for (const o of [1, -1, n, -n, n + 1, n - 1, 1 - n, -n - 1]) if (this.d.libre[k + o] && M[k + o] < m) { m = M[k + o]; z = k + o; } if (z === k) break; k = z; } return Math.atan2(k % n - i % n, Math.floor(k / n) - Math.floor(i / n)); }
   recta(u, v, a, b) { const n = Math.ceil(Math.hypot(a - u, b - v) / .04); for (let k = 1; k < n; k++) if (!this.pisa(u + (a - u) * k / n, v + (b - v) * k / n)) return false; return true; }
   /** Ir solo hasta otra estancia, por las puertas. */
-  irA(id) { if (!this.listo || !this.d.camaras[id] || this.metros(id)[this.libreCerca(...this.pos)] > 60) return false; this.camino = { id, t: 0 }; return true; }
+  irA(id) { if (!this.listo || !this.d.camaras[id] || this.metros(id)[this.libreCerca(...this.pos)] > 60) return false; this.camino = { id, t: 0 }; const u_ = url(`pano_${this.piso}_${id}_${ESTADOS[Math.round(this.v.destino ?? this.v.luz)]}.webp`); this.fondo(id); if (u_) fetch(u_).then((r) => r.arrayBuffer()).catch(() => {}); return true; }      // la foto de llegada se va pidiendo ya
   guia(dt) {
     const c = this.camino, M = this.metros(c.id), s = this.d.suelo, [u, v] = this.pos, i = this.libreCerca(u, v), q = this.d.camaras[c.id], n = s.n[0]; c.t += dt;
     const falta = Math.hypot(q.u - u, q.v - v); if (falta < (c.suave ? .012 : .05) || c.t > (c.suave ? 6 : 25)) { this.camino = null; if (falta < .06 && this.id === c.id) { this.pos = [q.u, q.v]; this.va = [0, 0]; this.v.sucio = true; } return [0, 0, 1]; }

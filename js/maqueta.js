@@ -1,8 +1,8 @@
 // La torre y el barrio en 3D de verdad, ligeros: la luz va ya pintada encima (montaje en movil3d/) y se cargan una sola vez.
 // Al moverse no se trae ni se descodifica nada: solo se dibuja. Parada, la foto grande entra fundiendo encima.
-import { ESTADOS, url } from './medios.js?v=81fe54f7';
-import { ejes, limita, vuelta } from './giro.js?v=81fe54f7';
-import { GiroMovil } from './movil.js?v=81fe54f7';
+import { ESTADOS, url } from './medios.js?v=c4d0e438';
+import { ejes, limita, vuelta } from './giro.js?v=c4d0e438';
+import { GiroMovil } from './movil.js?v=c4d0e438';
 
 const MB = 1048576, R = 1.7777778, CAB = '#version 300 es\nprecision highp float;\n';
 const AIRE = { dia: [.72, .80, .90, 1 / 24000], atardecer: [.93, .72, .56, 1 / 9500], noche: [.10, .11, .15, 1 / 14000] };      // color del aire y cuanto tapa por metro

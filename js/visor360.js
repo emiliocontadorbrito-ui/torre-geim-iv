@@ -3,7 +3,7 @@
 // mezcla dos panoramicas (los dos estados de luz vecinos), asi que la luz cambia sin
 // tocar la orientacion. Sin WebGL queda un modo plano en 2D con el mismo manejo.
 
-import { ESTADOS, bitmap, url } from './medios.js?v=81fe54f7';
+import { ESTADOS, bitmap, url } from './medios.js?v=c4d0e438';
 
 const VERTICES = `
 attribute vec2 p; varying vec2 v;
