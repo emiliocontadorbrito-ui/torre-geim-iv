@@ -1,9 +1,9 @@
 // Recorrido de la maqueta: torre -> ficha -> balcon -> estancias, con una sola luz para todo.
-import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=8306de3b';
-import { Visor360 } from './visor360.js?v=8306de3b';
-import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=8306de3b';
-import { GiroMovil } from './movil.js?v=8306de3b';
-import { Giro3D } from './maqueta.js?v=8306de3b';
+import { ESTADOS, abrirIndice, leerJSON, leerMedioJSON, url, hay, hayAlguno, imagen, miniatura } from './medios.js?v=956fba6b';
+import { Visor360 } from './visor360.js?v=956fba6b';
+import { Geometria, Giro, dentro as dentroDe } from './giro.js?v=956fba6b';
+import { GiroMovil } from './movil.js?v=956fba6b';
+import { Giro3D } from './maqueta.js?v=956fba6b';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -53,7 +53,7 @@ function aplicarLuz() {
 }
 
 function rotularLuz() {
-  const i = Math.round(luz.meta), nombre = $(`[data-luz="${i}"]`).textContent;
+  const i = Math.round(luz.meta); if (giro) giro.destino = i; const nombre = $(`[data-luz="${i}"]`).textContent;
   $$('[data-luz]').forEach((e) => e.classList.toggle('viva', +e.dataset.luz === i));
   const m = $('#luz-mando');
   m.setAttribute('aria-valuenow', i); m.setAttribute('aria-valuetext', nombre);
@@ -821,7 +821,7 @@ function eventos() {
     dedos.set(e.pointerId, [e.clientX, e.clientY]); giro.usar(); dedo = e.pointerType === 'touch'; paraba = !!(giro.anima || giro.sola || torre.viaje);      // tocarla en marcha es pararla, no elegir
     if (torre.viaje) return;
     if (dedos.size === 2) {
-      tiro = null; giro.mano = false; cuerpo.classList.remove('girando'); cuerpo.classList.add('ha-girado'); cancelAnimationFrame(lente.anima);
+      tiro = null; giro.mano = true; cuerpo.classList.remove('girando'); cuerpo.classList.add('ha-girado'); cancelAnimationFrame(lente.anima);
       if (giro.paso % 1 || giro.alto % 1) giro.soltar(0);      // a medio girar, primero se posa: de cerca siempre se ve una foto entera
       pinza = { d: Math.max(20, separa()), z: lente.zoom, y: lente.y, x: lente.x, c: medio(), va: [lente.zoom, lente.y, lente.x] }; pellizcar(); return;
     }
@@ -867,7 +867,7 @@ function eventos() {
   };
   const suelta = (e) => {
     dedos.delete(e.pointerId);
-    if (pinza) { trasGirar = performance.now(); if (!dedos.size) { const [z, y, x] = pinza.va; pinza = null; lente.ir(z, y, 160, x); if (!giro.anima) giro.descansa(); } return; }
+    if (pinza) { trasGirar = performance.now(); if (!dedos.size) { const [z, y, x] = pinza.va; pinza = null; giro.mano = false; lente.ir(z, y, 160, x); if (!giro.anima) giro.descansa(); } return; }
     if (tiro?.id !== e.pointerId) return;
     giro.mano = false;
     if (tiro.mueve) { const [a, b] = [tiro.ruta[0], tiro.ruta[tiro.ruta.length - 1]], dt = Math.max(16, performance.now() - a[0]) / 1000, q = performance.now() - b[0] > 90; trasGirar = performance.now(); giro.soltar(q || tiro.sube ? 0 : -(b[1] - a[1]) * porPixel() / dt, q || !tiro.sube ? 0 : (b[2] - a[2]) / dt); }
@@ -953,14 +953,14 @@ async function arrancar() {
   await Promise.race([lista, espera(6000)]);
   recolocar();
   poner('torre');
-  if (giro) { alParar(); lente.avisa(); if (giro.hay && !navigator.connection?.saveData) setTimeout(() => giro.usar(), 900); }      // lo primero de la vuelta se trae solo cuando ya se ve la portada
+  window.maqueta = { giro, lente, geo, torre, ir };      // para probar desde la consola
+  if (giro) { alParar(); lente.avisa(); if (giro.hay && !navigator.connection?.saveData) { if (giro.m3) { const c = $('#carga'); c.classList.add('medida'); giro.alAvanzar = (x) => c.style.setProperty('--avance', x); giro.usar(); await Promise.race([giro.espera3D(), espera(6000)]); } else setTimeout(() => giro.usar(), 900); } }      // lo primero de la vuelta se trae solo cuando ya se ve la portada
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);      // al entrar, siempre el edificio, aunque la direccion guarde una planta de otra visita
   cuerpo.classList.remove('cargando');
   if (giro?.hay && !mq.matches && !navigator.connection?.saveData) setTimeout(() => {      // si nadie la toca, da una vuelta ella sola
     if (S.vista === 'torre' && !giro.anima && !giro.mano && !document.hidden && !document.querySelector('dialog[open]') && !cuerpo.classList.contains('ha-girado') && !cuerpo.classList.contains('con-menu')) giro.sola_(48, 1);
   }, 3200);
   if (/[?&]medir/.test(location.search)) medir();
-  window.maqueta = { giro, lente, geo, torre, ir };      // para probar desde la consola
 }
 
 /** El plano se amplia con dos dedos (o con doble toque) y se arrastra; al cerrar vuelve a su sitio. */

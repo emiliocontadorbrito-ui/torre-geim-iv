@@ -1,6 +1,6 @@
 // Trabaja aparte de la pantalla: trae cada foto y sus distancias, las descodifica y las entrega ya en bruto. Asi el movil no se para cuando llega una foto.
 const lienzos = new Map();
-const lee = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return r; };
+const lee = async (u) => { const r = await fetch(u, AbortSignal.timeout ? { signal: AbortSignal.timeout(45000) } : undefined); if (!r.ok) throw new Error(`${r.status} ${u}`); return r; };
 
 /** Numeros en bruto, comprimidos. `tira`: vienen por columnas y se entregan como los quiere la grafica (xyz_uv y xyz_, enteros de 16; rgb, de 8). */
 async function datos(u, tira) {

@@ -1,7 +1,7 @@
 // La vuelta en el telefono: lo mismo que giro.js, gastando lo minimo. Las fotos llegan descodificadas de un obrero y suben a la grafica a trozos;
 // se pinta con las dos mas cercanas (dos pasadas, sin sumas con decimales) y, parada o acercandose, con una sola foto plana.
-import { ESTADOS, url } from './medios.js?v=8306de3b';
-import { Giro, ejes, vuelta, limita, rad } from './giro.js?v=8306de3b';
+import { ESTADOS, url } from './medios.js?v=956fba6b';
+import { Giro, ejes, vuelta, limita, rad } from './giro.js?v=956fba6b';
 
 const VERT = `#version 300 es
 precision highp float;
@@ -241,7 +241,7 @@ export class GiroMovil extends Giro {
       this.late = requestAnimationFrame(f); const d = t - a; a = t; if (d > 250 || document.hidden) { L = []; return; }
       L.push(d); if (L.length < 45) return; const m = [...L].sort((x, y) => x - y)[22]; L = []; this.ritmo = m;
       if (this.prueba) { const { de, era } = this.prueba; this.prueba = null; if (m > era * .85) { this.nivel = de; this.fijo = true; } }      // bajar no ha servido (ahorro de bateria, por ejemplo): se deja como estaba
-      else if (!this.fijo && m > 23 && this.nivel < this.NIVEL.length - 1) { this.prueba = { de: this.nivel, era: m }; this.nivel++; this.bien = 0; this.bajas = (this.bajas ?? 0) + 1; }
+      else if (!this.fijo && m > 23 && this.nivel < this.NIVEL.length - 1) { this.prueba = { de: this.nivel, era: m }; this.nivel = this.NIVEL.length - 1; this.bien = 0; this.bajas = (this.bajas ?? 0) + 1; }
       else if (m < 18.5 && this.nivel && this.bajas < 3 && (this.bien = (this.bien ?? 0) + 1) >= 4) { this.nivel--; this.bien = 0; }
       this.fluido = this.NIVEL[this.nivel];
     };
