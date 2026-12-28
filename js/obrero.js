@@ -15,7 +15,7 @@ async function foto(u, alfa) {
     const b = await createImageBitmap(await (await lee(u)).blob()), { width: w, height: h } = b, c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); b.close();
     const d = x.getImageData(0, 0, w, h).data; c.width = c.height = 1; for (let i = 0; i < d.length; i += 4) { const k = d[i + 3] / 255; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; } return { w, h, datos: d.buffer };
   }
-  const b = await createImageBitmap(await (await lee(u)).blob()), { width: w, height: h } = b, n = `${w}x${h}`;
+  const b = await createImageBitmap(typeof u === 'string' ? await (await lee(u)).blob() : new Blob([u], { type: 'image/webp' })), { width: w, height: h } = b, n = `${w}x${h}`;
   if (!lienzos.has(n)) lienzos.set(n, new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true, alpha: false }));
   const x = lienzos.get(n); x.drawImage(b, 0, 0); b.close();
   return { w, h, datos: x.getImageData(0, 0, w, h).data.buffer };
@@ -38,9 +38,9 @@ async function fondo(u, w, cerca) {
   return { w, h, datos: o.buffer };
 }
 
-/** Distancias de una habitacion: lo mismo, sin calcular bordes. Dos bytes por punto. */
+/** Distancias de una habitacion: lo mismo, sin calcular bordes. Dos bytes por punto. Vale una direccion o lo ya bajado. */
 async function relieve(u, w) {
-  const s = new Uint8Array(await new Response((await lee(u)).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = s.length / 2, v = new Uint16Array(n), o = new Uint8Array(n * 2); if (n % w) throw new Error('distancias rotas');
+  const s = new Uint8Array(await new Response((typeof u === 'string' ? await lee(u) : new Response(u)).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = s.length / 2, v = new Uint16Array(n), o = new Uint8Array(n * 2); if (n % w) throw new Error('distancias rotas');
   for (let i = 0; i < n; i++) {
     const x = i % w, a = x ? v[i - 1] : 0, b = i >= w ? v[i - w] : 0, c = x && i >= w ? v[i - w - 1] : 0, p = c >= Math.max(a, b) ? Math.min(a, b) : c <= Math.min(a, b) ? Math.max(a, b) : a + b - c, e = s[i] | s[n + i] << 8;
     v[i] = p + (e & 1 ? -(e + 1 >> 1) : e >> 1); o[i * 2] = v[i] >> 8; o[i * 2 + 1] = v[i] & 255;

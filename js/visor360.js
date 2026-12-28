@@ -3,7 +3,7 @@
 // mezcla dos panoramicas (los dos estados de luz vecinos), asi que la luz cambia sin
 // tocar la orientacion. Sin WebGL queda un modo plano en 2D con el mismo manejo.
 
-import { ESTADOS, bitmap, url } from './medios.js?v=0d555e25';
+import { ESTADOS, bitmap, url } from './medios.js?v=156d2332';
 
 const VERTICES = `
 attribute vec2 p; varying vec2 v;
@@ -103,8 +103,10 @@ export class Visor360 {
     return t;
   }
 
+  /** Las fotos prestadas (las ligeras del paseo) no son suyas: no las borra. */
+  borra(x) { if (x && !x.lig) this.gl ? this.gl.deleteTexture(x.t) : x.t.close?.(); }
   soltar() {
-    for (const x of this.tex) if (x) this.gl ? this.gl.deleteTexture(x.t) : x.t.close?.();
+    for (const x of this.tex) this.borra(x);
     this.tex = [null, null, null];
   }
 
@@ -123,7 +125,11 @@ export class Visor360 {
     const u = url(`pano_${estancia}_${ESTADOS[i]}.webp`); if (!u) return null;
     let d; for (let k = 0; k < 3; k++) { d = await this.aparte(new URL(u, document.baseURI).href); if (!d.falla || !vale() || !this.justo) break; await new Promise((r) => setTimeout(r, 700 * 2 ** k)); }
     this.obrero.postMessage({ limpia: 1 }); if (d.falla || !vale()) return null;
-    const { gl } = this, { w, h, datos } = d.foto, v = new Uint8Array(datos), t = gl.createTexture(), n = 128;
+    return this.echar(d.foto, vale);
+  }
+  /** De la memoria a la grafica, a trocitos: uno por cuadro. */
+  async echar({ w, h, datos }, vale, n = 128) {
+    const { gl } = this, v = new Uint8Array(datos), t = gl.createTexture();
     const ata = () => { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t); };
     ata(); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
     for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
@@ -137,8 +143,9 @@ export class Visor360 {
   /** La luz a la que se va: si no esta, se trae; cuando ya se ve entera, las demas se sueltan. */
   vela() {
     const i = Math.round(this.destino ?? this.luz), x = this.tex[i];
-    if (x) { if (x.p >= 1 && Math.abs(this.luz - i) < .01) this.tex.forEach((y, j) => { if (y && j !== i) { this.gl.deleteTexture(y.t); this.tex[j] = null; } }); return; }
-    if (this.trayendo || this.falta?.has(i) || !this.estancia) return;
+    if (x) { if (x.p >= 1 && Math.abs(this.luz - i) < .01) this.tex.forEach((y, j) => { if (y && j !== i) { this.borra(y); this.tex[j] = null; } }); return; }
+    const l = this.estancia && this.paseo?.presta(i); if (l) { if (this.trayendo) this.turno++; this.trayendo = false; this.tex[i] = { t: l, p: 0, lig: true }; this.sucio = true; return; }      // andando: primero la ligera, que ya esta aqui
+    if (this.trayendo || this.falta?.has(i) || !this.estancia || this.paseo?.viene(i)) return;
     const turno = this.turno; this.trayendo = true;
     this.poco(this.estancia, i, turno).then((t) => {
       if (turno !== this.turno) return; this.trayendo = false;
@@ -234,13 +241,14 @@ export class Visor360 {
   dibujar() {
     const par = this.pareja();
     if (!par) return;
-    const [A, B, f] = par, { width: w, height: h } = this.lienzo, [cx, cy] = this.campos();
+    let [A, B, f] = par; const { width: w, height: h } = this.lienzo, [cx, cy] = this.campos();
     const gl = this.gl;
     if (!gl) return this.dibujarPlano(A, B, f, cx, cy);
     if (this.paseo?.fuera) return this.paseo.dibujar(A, B, f, cx, cy);
     gl.useProgram(this.prog);
     gl.viewport(0, 0, w, h);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex[A].t);
+    const de = A === B && this.tex[A].de; if (de) f = this.tex[A].m;      // de la ligera a la buena, sin salto
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, de || this.tex[A].t);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tex[B].t);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(this.u.f, f);
